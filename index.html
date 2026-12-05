@@ -107,6 +107,11 @@ td.l{text-align:left;white-space:normal}
 .hzc .sm{margin-top:6px}.big2{font-size:24px;font-weight:600;white-space:nowrap}
 .ab{display:flex;justify-content:space-between;gap:8px}.bar{height:4px;background:var(--red);border-radius:2px;margin:6px 0}.bar i{display:block;height:100%;background:var(--green);border-radius:2px}
 .btn.sm{padding:5px 10px;min-height:32px;font-size:12px}
+.mtx td.mc{text-align:left;background:var(--panel2);border:4px solid var(--panel);border-radius:10px;padding:8px 10px;min-width:150px}
+.mtx td.mc.x{background:rgba(239,68,68,.16)}.mtx td.mc.gx{background:rgba(34,197,94,.14)}
+.pl{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;background:#2c3036;color:var(--ink);margin-right:8px}
+.pl.x{background:#ef4444;color:#fff}.pl.a{background:rgba(239,68,68,.22);color:#fca5a5}.pl.gx{background:#22c55e;color:#06220f}.pl.ga{background:rgba(34,197,94,.22);color:#86efac}
+.mv{color:var(--mut)}
 </style>
 <main id="main"><div class="status">Carregando…</div></main>
 <div class="tip" id="tip"></div>
@@ -460,7 +465,7 @@ VIEWS.sr=async(M,ok)=>{const D=await liqData(st.coin);if(!ok())return;const k=D.
 
 VIEWS.leitura=async(M,ok)=>{const S=await getSopr();if(!ok())return;const L=S.last,rows=S.rows.filter(r=>r.t>=Date.now()-730*864e5);const now=L.c;
   const nRed=S.rows.slice(-120).filter(r=>r.key==='prej').length;
-  M.innerHTML=`<p class="mut sm">Inclui a vela em andamento. Os últimos dias são estimados: a BGeometrics grátis entrega o dado real com ~7 dias de atraso (real até ${esc(S.lastReal)}).</p>
+  M.innerHTML=`<div class="chips"><span class="chip on">Criptos</span></div><div class="card" id="mtx"><div class="mut sm">Calculando o SOPR estimado de cada moeda…</div></div><h3 class="sec" style="margin:18px 0 6px">BTC · leitura on-chain</h3><p class="mut sm">Inclui a vela em andamento. Os últimos dias são estimados: a BGeometrics grátis entrega o dado real com ~7 dias de atraso (real até ${esc(S.lastReal)}).</p>
   <div class="kpis"><div class="card kpi"><div class="lbl">SOPR de 7 dias ${L.isEst?'<span class="pill">est.</span>':''}</div><div class="val">${nf(L.s7,3)}</div><div class="note">${L.ext==='prej'?'prejuízo extremo (os 5% mais baixos dos últimos 3 anos)':L.ext==='lucro'?'lucro extremo (os 5% mais altos dos últimos 3 anos)':'faixa normal'}</div></div>
   <div class="card kpi"><div class="lbl">Preço em que o dia fica em prejuízo extremo</div><div class="val">≤ US$ ${fp(S.pxLoss)}</div><div class="note">hoje o preço está ${nf(Math.abs(now/S.pxLoss-1)*100,1)}% ${now<S.pxLoss?'abaixo':'acima'} disso · SOPR de um dia = ${nf(L.sopr,3)} · do outro lado: lucro ≥ US$ ${fp(S.pxGain)}</div></div>
   <div class="card kpi"><div class="lbl">Custo médio do curto prazo (estimado) <span class="mut">erra ~${nf(S.costErr*100,1)}%</span></div><div class="val">US$ ${fp(L.cost)}</div><div class="note">preço ${pct(now/L.cost-1)} · VWAP de ${S.N} dias calibrado na STH realized price</div></div></div>
@@ -472,7 +477,35 @@ VIEWS.leitura=async(M,ok)=>{const S=await getSopr();if(!ok())return;const L=S.la
   const hov=t=>{const r=rows.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);return`<b>${new Date(r.t).toLocaleDateString('pt-BR')}</b><br>Preço: <b>US$ ${fp(r.c)}</b><br>Custo médio curto prazo (est.): <b>US$ ${fp(r.cost)}</b> (${pct(r.c/r.cost-1)})${r.realP?`<br>Real on-chain: US$ ${fp(r.realP)}`:''}<br>SOPR 7d: ${nf(r.s7,3)}${r.isEst?' (est.)':''}`};
   mount(sp,()=>drawLines(sp,{xs,fmtX:dfmt,fmtY:v=>nf(v/1000,0)+' mil',series:[{pts:rows.map(r=>[r.t,r.c]),c:'#f97316',w:1.5},{pts:rows.map(r=>[r.t,r.cost]),c:'#a855f7',w:1.6},{pts:rows.map(r=>[r.t,r.realP]),c:'#5eead4',dash:1,w:1.2}],dots:rows.filter(r=>r.key).map(r=>[r.t,r.c,r.key==='prej'?'#ef4444':'#22c55e']),hover:hov}));
   const bars=rows.map(r=>[r.t,r.s7,r.s7<1?'#ef4444':'#22c55e',r.isEst?.45:.9]);bars.base=1;bars.refs=[[S.p5,'#ef4444'],[S.p95,'#22c55e'],[1,'#555']];
-  mount(sb,()=>drawLines(sb,{xs,fmtX:dfmt,fmtY:v=>nf(v,3),series:[],bars,hover:hov}))};
+  mount(sb,()=>drawLines(sb,{xs,fmtX:dfmt,fmtY:v=>nf(v,3),series:[],bars,hover:hov}));
+  const rowsM=await soprMatrix(S.beta);const el=$('#mtx');if(!ok()||!el)return;el.innerHTML=matrixHtml(rowsM)};
+
+/* ---------- SOPR estimado de várias moedas (4h, diário, semanal, mensal) ----------
+   Não há on-chain grátis para altcoins, então estimo: custo médio do curto prazo = VWAP de 120 dias;
+   SOPR do período ≈ 1 + β·(VWAP do período ÷ custo − 1), com β calibrado no STH-SOPR real do BTC.
+   A faixa (leve/alto/extremo) é o percentil da própria moeda naquele tempo gráfico nos últimos 3 anos. */
+const TFS=[['4h','4h'],['D','Diário'],['W','Semanal'],['M','Mensal']];
+function soprCat(v,ser){const s=ser.slice(-1095);if(!s.length||v==null)return['—',''];const r=s.filter(x=>x<=v).length/s.length;
+  if(v<1)return r<=.05?['prejuízo extremo','x']:r<=.25?['prejuízo alto','a']:['prejuízo leve','l'];return r>=.95?['lucro extremo','gx']:r>=.75?['lucro alto','ga']:['lucro leve','gl']}
+function soprCoin(kD,k4,beta){const N=120,cost=[],idx=new Map();let q=0,v=0;
+  kD.forEach((k,i)=>{q+=k.q;v+=k.v;if(i>=N){q-=kD[i-N].q;v-=kD[i-N].v}cost.push(i>=N-1&&v?q/v:null);idx.set(Math.floor(k.t/864e5),i)});
+  const vw=k=>k.v?k.q/k.v:k.c,so=(a,c)=>1+beta*(a/c-1);
+  const s4=k4.map(k=>{const c=cost[idx.get(Math.floor(k.t/864e5))];return c?so(vw(k),c):null}).filter(x=>x!=null);
+  const sD=kD.map((k,i)=>cost[i]?so(vw(k),cost[i]):null).filter(x=>x!=null);
+  const grp=key=>{const m=new Map();kD.forEach((k,i)=>{const g=key(k.t);const o=m.get(g)||{q:0,v:0,i};o.q+=k.q;o.v+=k.v;o.i=i;m.set(g,o)});
+    const a=[...m.values()];a.pop();/* só períodos fechados */return a.map(o=>cost[o.i]&&o.v?so(o.q/o.v,cost[o.i]):null).filter(x=>x!=null)};
+  const sW=grp(t=>Math.floor((t/864e5+3)/7)),sM=grp(t=>{const d=new Date(t);return d.getUTCFullYear()*12+d.getUTCMonth()});
+  const ser={'4h':s4,D:sD,W:sW,M:sM},ref={'4h':sD,D:sD,W:sW,M:sM},out={};/* 4h usa a régua do diário: o histórico de 4h da Bybit só cobre ~6 meses */for(const[k]of TFS){const val=ser[k].at(-1);out[k]={v:val,c:soprCat(val,ref[k])}}
+  return{tf:out,cost:cost.at(-1),px:kD.at(-1).c}}
+async function soprMatrix(beta){beta=beta||.06;return Promise.all(COINS.map(async c=>{try{const[kD,k4]=await Promise.all([klines(c+'USDT','D',1000),klines(c+'USDT','240',1000)]);return{c,...soprCoin(kD,k4,beta)}}catch(e){return{c,err:e.message}}}))}
+function matrixHtml(rows){const ext=rows.filter(r=>!r.err).map(r=>{const t=TFS.filter(([k])=>r.tf[k].c[1]==='x').map(([,n])=>n.toLowerCase());return t.length?`<b>${esc(r.c)}</b> (${t.join(' e ')})`:null}).filter(Boolean);
+  const cell=x=>x.v==null?'<td class="mc">—</td>':`<td class="mc ${x.c[1]}"><span class="pl ${x.c[1]}">${x.c[0]}</span><span class="mv">${nf(x.v,3)}</span></td>`;
+  return`<p class="sm" style="margin-top:0"><b>SOPR de curto prazo:</b> abaixo de 1, quem comprou há pouco está vendendo no prejuízo; acima de 1, no lucro.</p>
+  <p style="font-size:16px;margin:6px 0">${ext.length?`Em <span class="pl x">prejuízo extremo</span> agora (estimado): ${ext.join(' · ')}.`:'Nenhuma moeda em prejuízo extremo agora.'}</p>
+  <p class="mut sm">4h e diário: vela em andamento. Semanal e mensal: último período fechado. Faixas pelo histórico da própria moeda (3 anos).</p>
+  <div class="scroll"><table class="mtx"><tr><th></th>${TFS.map(t=>`<th>${t[1]}</th>`).join('')}<th>Custo médio <span class="mut">(estimado)</span></th></tr>
+  ${rows.map(r=>r.err?`<tr><td>${esc(r.c)}</td><td colspan="5" class="l err">${esc(r.err)}</td></tr>`:`<tr><td><b>${esc(r.c)}</b></td>${TFS.map(([k])=>cell(r.tf[k])).join('')}<td class="mc"><b>US$ ${fp(r.cost)}</b><br><span class="mut sm">preço ${nf(Math.abs(r.px/r.cost-1)*100,1)}% ${r.px<r.cost?'abaixo':'acima'}</span></td></tr>`).join('')}</table></div>
+  <p class="mut sm">Altcoins não têm SOPR on-chain grátis: o valor é estimado pelo preço médio de 120 dias, com a sensibilidade calibrada no STH-SOPR real do BTC (BGeometrics). Não é sinal.</p>`}
 
 VIEWS.funding=async(M,ok)=>{const sym=st.coin+'USDT';const[fh,oi,k,ls,tk,ctx]=await Promise.all([fundingHist(sym),openInterest(sym,'1h',168),klines(sym,'60',168),lsRatio(sym),ticker(sym),hlCtx().catch(()=>null)]);if(!ok())return;
   let hlc=null;if(ctx){const i=ctx[0].universe.findIndex(u=>u.name===st.coin);if(i>=0)hlc=ctx[1][i]}
