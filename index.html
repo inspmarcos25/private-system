@@ -65,7 +65,7 @@ main{padding:14px 16px 40px;max-width:1500px;margin:0 auto}
 .gat.on{background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.4)}
 .strip{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;margin:8px 0 2px;flex-wrap:wrap}
 .strip .a{color:var(--blue2)}.strip .v{color:var(--red)}
-.fig{position:relative;height:260px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig{position:relative;height:290px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
 .fig.cum{height:70px}.fig.tall{height:300px}.fig.mid{height:200px}
 .tip{position:fixed;z-index:50;pointer-events:none;background:#1f2226;border:1px solid #3a3f46;border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.5;max-width:300px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none}
 .tip b{color:#fff}
@@ -119,6 +119,7 @@ td.l{text-align:left;white-space:normal}
 .capc span{grid-column:1;font-weight:600}.capc small{grid-column:2;grid-row:2;color:var(--mut);align-self:end}.capc.hot{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset}
 .gauge{position:relative;height:4px;border-radius:2px;margin-top:5px;background:linear-gradient(90deg,#f5b300 0 30%,#3a3f46 30% 70%,#ef4444 70%)}.gauge i{position:absolute;top:-2px;width:8px;height:8px;border-radius:50%;background:#fff;transform:translateX(-50%)}
 .wallalert{background:#f5c518;color:#1a1400;border-radius:10px;padding:12px;font-size:13px;display:grid;gap:4px;align-content:center}.wallalert .x{background:none;border:0;cursor:pointer;font-size:14px;color:#1a1400}
+.p3{font-size:14px;margin:4px 0 6px}.p3 b{font-size:17px}
 </style>
 <main id="main"><div class="status">Carregando…</div></main>
 <div class="tip" id="tip"></div>
@@ -175,6 +176,11 @@ const Phi=x=>.5*(1+erf(x/Math.SQRT2));
 function sigmaH(kl,minutes){const r=[];for(let i=1;i<kl.length;i++)r.push(Math.log(kl[i].c/kl[i-1].c));const m=r.reduce((a,b)=>a+b,0)/r.length;const s=Math.sqrt(r.reduce((a,b)=>a+(b-m)**2,0)/(r.length-1));return s*Math.sqrt(60/minutes)}
 /* chance de TOCAR o nível dentro de h horas (princípio da reflexão, passeio aleatório sem tendência) */
 const pTouch=(price,level,sh,h)=>Math.min(1,2*(1-Phi(Math.abs(Math.log(level/price))/(sh*Math.sqrt(h)))));
+/* chance de tocar a zona de cima antes, a de baixo antes, ou nenhuma dentro do prazo (simulação de passeio aleatório) */
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function probs3(p,U,L,sh,h){if(!U||!L)return null;const u=Math.log(U.lo/p),d=Math.log(L.hi/p);if(u<=0)return{up:1,dn:0,no:0};if(d>=0)return{up:0,dn:1,no:0};
+  const n=1500,st=Math.min(200,Math.max(24,Math.round(h*2))),sd=sh*Math.sqrt(h/st);let up=0,dn=0;
+  for(let i=0;i<n;i++){let x=0;for(let k=0;k<st;k++){x+=sd*gauss();if(x>=u){up++;break}if(x<=d){dn++;break}}}return{up:up/n,dn:dn/n,no:1-(up+dn)/n}}
 const HORIZ=[['1 h',1],['4 h',4],['24 h',24],['1 sem',168],['1 mês',720]];
 const pFmt=p=>p<.01?'<1%':p>.99?'>99%':'~'+Math.round(p*100)+'%';
 function niceStep(x){const p=10**Math.floor(Math.log10(x)),m=x/p;return(m<1.5?1:m<3.5?2.5:m<7.5?5:10)*p}
@@ -237,16 +243,21 @@ function unmountAll(){while(observers.length)observers.pop().disconnect();while(
 
 function drawLiq(svg,cum,P){const{price,sh}=P;const rr=P.rng||.5;const bins=P.bins.filter(b=>b.hi>=price*(1-rr)&&b.lo<=price*(1+rr));const an={...P.an,up:P.an.up.filter(b=>b.lo<=price*(1+rr)),dn:P.an.dn.filter(b=>b.hi>=price*(1-rr))};const W=svg.clientWidth,H=svg.clientHeight;if(!W||!bins.length)return;
   const x=v=>(v-bins[0].lo)/(bins.at(-1).hi-bins[0].lo)*W;
-  if(!cum){const mx=Math.max(...bins.map(b=>b.tot))||1,y=v=>(H-18)*(1-v/mx);const bw=Math.max(1,x(bins[0].hi)-x(bins[0].lo)-1);
+  if(!cum){const mx=Math.max(...bins.map(b=>b.tot))||1,y=v=>(H-18)-(H-44)*v/mx;const bw=Math.max(1,x(bins[0].hi)-x(bins[0].lo)-1);
     const cols=['#1d4ed8','#3b82f6','#f59e0b'];let s='';
     const zr=(z,c)=>z?`<rect x="${x(z.lo)}" y="0" width="${Math.max(2,x(z.hi)-x(z.lo))}" height="${H-18}" fill="${c}" opacity=".16"/><line x1="${x(z.lo)}" x2="${x(z.lo)}" y1="0" y2="${H-18}" stroke="${c}" stroke-dasharray="3 3"/><line x1="${x(z.hi)}" x2="${x(z.hi)}" y1="0" y2="${H-18}" stroke="${c}" stroke-dasharray="3 3"/>`:'';
     s+=zr(an.apoio,'#22c55e')+zr(an.venda,'#ef4444');
-    if(an.vacDn)s+=`<rect x="${x(an.vacDn.lo)}" y="0" width="${x(an.vacDn.hi)-x(an.vacDn.lo)}" height="${H-18}" fill="url(#hatch)" opacity=".5"/>`;
-    for(const b of bins){if(!b.tot)continue;let acc=0;const arr=b.lo>=price?b.S:b.L;for(let g=0;g<3;g++){if(!arr[g])continue;const h=(H-18)*arr[g]/mx;s+=`<rect x="${x(b.lo)}" y="${y(acc)-h}" width="${bw}" height="${h}" fill="${cols[g]}"/>`;acc+=arr[g]}}
-    s+=`<line x1="${x(price)}" x2="${x(price)}" y1="0" y2="${H-18}" stroke="#fff" stroke-width="1.2"/>`;
+    for(const v of[an.vacDn,an.vacUp])if(v)s+=`<rect x="${x(v.lo)}" y="14" width="${x(v.hi)-x(v.lo)}" height="${H-32}" fill="url(#hatch)" opacity=".5"/>`;
+    for(const b of bins){if(!b.tot)continue;let acc=0;const arr=b.lo>=price?b.S:b.L;for(let g=0;g<3;g++){if(!arr[g])continue;const h=(H-44)*arr[g]/mx;s+=`<rect x="${x(b.lo)}" y="${y(acc)-h}" width="${bw}" height="${h}" fill="${cols[g]}"/>`;acc+=arr[g]}}
+    s+=`<line x1="${x(price)}" x2="${x(price)}" y1="14" y2="${H-18}" stroke="#fff" stroke-width="1.2" stroke-dasharray="4 3"/><path d="M${x(price)-5},${H-17} L${x(price)+5},${H-17} L${x(price)},${H-10} Z" fill="#ef4444"/>`;
+    s+=`<text x="4" y="27" fill="#8b9199" font-size="10">${usd(mx)}</text><line x1="0" x2="${W}" y1="13" y2="13" stroke="#3a3f46"/>`;
+    if(P.walls){const wm=Math.max(...P.walls.map(w=>w.usd))||1;for(const w of P.walls){if(w.hi<bins[0].lo||w.lo>bins.at(-1).hi)continue;const hh=Math.max(2,10*w.usd/wm);s+=`<rect x="${x(w.lo)}" y="${12-hh}" width="${Math.max(2,x(w.hi)-x(w.lo))}" height="${hh}" fill="${w.side==='b'?'#9ca3af':'#e5e7eb'}"/>`}}
+    if(P.hz&&W>380){if(an.apoio)s+=`<text x="${x(an.apoio.lo)-3}" y="27" fill="#cbd5e1" font-size="10" text-anchor="end">${P.hz[0]} ${pFmt(pTouch(price,an.apoio.hi,sh,P.hz[1]))}</text>`;if(an.venda)s+=`<text x="${x(an.venda.hi)+3}" y="27" fill="#cbd5e1" font-size="10">${P.hz[0]} ${pFmt(pTouch(price,an.venda.lo,sh,P.hz[1]))}</text>`}
+    const cx=v=>clamp(x(v),0,W),arrow=(c,yy)=>{const x1=cx(c.from),x2=cx(c.to),l=Math.min(x1,x2),r=Math.max(x1,x2),left=l<W/2;return`<line x1="${x1}" y1="${yy}" x2="${x2}" y2="${yy}" stroke="#f97316" stroke-width="2" marker-end="url(#arr)"/><text x="${left?l:r}" y="${yy-4}" fill="#fb923c" font-size="10" text-anchor="${left?'start':'end'}">⚡ se liquidar ${fp(c.from)} → até ${fp(c.to)} · ${usd(c.usd)}</text>`};
+    if(W>420){if(an.cUp)s+=arrow(an.cUp,46);if(an.cDn)s+=arrow(an.cDn,64)}
     if(an.vacDn&&W>520)s+=`<text x="${x(an.vacDn.hi)-4}" y="${H*.42}" fill="#f5b300" font-size="10.5" text-anchor="end">⚠ vácuo ${fp(an.vacDn.lo)}–${fp(an.vacDn.hi)}</text>`;
     const tk=niceStep((bins.at(-1).hi-bins[0].lo)/(W<520?4:7));for(let v=Math.ceil(bins[0].lo/tk)*tk;v<bins.at(-1).hi;v+=tk)s+=`<text x="${x(v)}" y="${H-4}" fill="#8b9199" font-size="10.5" text-anchor="middle">${fp(v)}</text>`;
-    svg.innerHTML=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#f5b300" stroke-width="1"/></pattern></defs>`+s;
+    svg.innerHTML=`<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#f97316"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#f5b300" stroke-width="1"/></pattern></defs>`+s;
     svg.onmousemove=e=>{const r=svg.getBoundingClientRect(),v=bins[0].lo+(e.clientX-r.left)/W*(bins.at(-1).hi-bins[0].lo);const b=bins.find(b=>v>=b.lo&&v<b.hi);if(!b||!b.tot)return hideTip();
       const side=b.lo>=price,arr=side?b.S:b.L,mid=(b.lo+b.hi)/2;
       showTip(e,`<b>${fp(b.lo)}–${fp(b.hi)}</b> · ${pct(mid/price-1)} do preço<br><b>${usd(side?b.s:b.l)} (est.)</b> liquidáveis aqui (${side?'shorts':'longs'})<br>`+
@@ -332,7 +343,8 @@ function rsiLine(D,lvl){const r=[['SEMANA',D.kW],['DIA',D.kD],['4 H',D.k4h],['15
   const d=rsiAt(D.kD,lvl);return r.join(' · ')+` <span class="mut">${d<30?'sobrevenda':d>70?'sobrecompra':''}</span>`}
 function liqPanel(D,an,model,id,title,hz,sub){const z=(k,zz,lbl,c)=>`<div class="zone"><div class="h"><span style="color:${c}">▬ ${lbl}</span><span class="pill">${esc(zoneStatus(D.coin+id+k,zz,D.price))}</span></div>${zz?`<div class="rng">${fp(zz.lo)}–${fp(zz.hi)}</div><div class="mut sm">${usd(zz.usd)} · chance de tocar em ${hz[0]}: ${pFmt(pTouch(D.price,(zz.lo+zz.hi)/2,D.sh,hz[1]))}</div><div class="rsi">RSI se o preço for a ${fp(lbl==='Apoio'?zz.hi:zz.lo)}:<br>${rsiLine(D,lbl==='Apoio'?zz.hi:zz.lo)}</div>`:`<div class="mut sm">sem zona relevante em ±${nf((D.rng||.1)*100,0)}%</div>`}</div>`;
   const t=D.trg,ch=pct(+D.tk.price24hPcnt,2);
-  return`<div class="card"><h3>${esc(title)}</h3>
+  const p3=probs3(D.price,an.venda,an.apoio,D.sh,hz[1]);
+  return`<div class="card"><h3>${esc(title)}</h3>${p3?`<div class="p3"><span class="up">▲ <b>${Math.round(p3.up*100)}%</b> captura acima primeiro</span> · <span class="dn">▼ <b>${Math.round(p3.dn*100)}%</b> abaixo</span> · <span class="mut">nenhuma ${Math.round(p3.no*100)}%</span> <span class="mut sm">em ${esc(hz[0])}</span></div>`:''}
   ${t.ev?`<div class="alert">↻ <b>15 min: ${esc(t.ev.t)}.</b> ${esc(t.ev.txt)} Sozinho não prevê direção.</div>`:''}
   <div class="gat ${t.score>=70?'on':''}">${t.score>=70?'● GATILHO ATIVO':t.score>=50?'… AGUARDAR GATILHO':'○ SEM SETUP'} · ${t.dir}${t.missing15&&t.score>=50?' · falta o gatilho de 15 min':''} <b>${t.score}</b>/100<br><span class="mut">nota do seu roteiro</span></div>
   <div class="mut sm full">${esc(sub||'')}</div>
@@ -378,7 +390,7 @@ async function bookWalls(coin,price){const[ob,hb]=await Promise.all([bookBy(coin
   if(hb){hb.levels[0].forEach(l=>add(l.px,+l.sz,'b'));hb.levels[1].forEach(l=>add(l.px,+l.sz,'a'))}
   const all=[...m.values()].filter(x=>Math.abs(x.lo/price-1)<.03),bid=all.filter(x=>x.side==='b'),ask=all.filter(x=>x.side==='a');
   const big=a=>a.reduce((r,x)=>!r||x.usd>r.usd?x:r,null),s2=a=>a.filter(x=>Math.abs(x.lo/price-1)<=.02).reduce((t,x)=>t+x.usd,0);
-  return{apoio:big(bid),venda:big(ask),bs:s2(bid),as:s2(ask),src:[ob&&'Bybit',hb&&'Hyperliquid'].filter(Boolean).join(' + ')}}
+  return{list:all,step,apoio:big(bid),venda:big(ask),bs:s2(bid),as:s2(ask),src:[ob&&'Bybit',hb&&'Hyperliquid'].filter(Boolean).join(' + ')}}
 let actx=null;function beep(up){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=up?880:440;g.gain.value=.08;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.3)}catch(e){}}
 function rsiTiles(B,px){return[['SEM',B.kW],['DIA',B.kD],['4 H',B.k4h],['15 MIN',B.k15]].map(([n,k])=>{const v=rsiAt(k,px),pv=rsiArr(k.map(x=>x.c)).at(-2);
   return`<div class="tile ${v<30?'lo':v>70?'hi':''}"><small>${n}</small><b>${nf(v,1)}</b> <span class="${v>=pv?'up':'dn'}">${v>=pv?'▲':'▼'}</span></div>`}).join('')}
@@ -386,7 +398,7 @@ const pc0=v=>Math.round(v*100)+'%';
 function zoneLine(z,p,sh,up){if(!z)return`<div class="mut sm">${up?'▲':'▼'} sem zona no alcance</div>`;const e=up?z.lo:z.hi;
   return`<div class="sm"><span class="${up?'up':'dn'}">${up?'▲':'▼'}</span> <b>${fp(z.lo)}–${fp(z.hi)}</b> ${pct(e/p-1)}<br><span class="mut">${pFmt(pTouch(p,e,sh,1))} em 1 h · ${pFmt(pTouch(p,e,sh,4))} em 4 h · ${pFmt(pTouch(p,e,sh,24))} em 24 h</span></div>`}
 
-VIEWS.daytrade=async(M,ok)=>{const B=await baseData(st.coin);if(!ok())return;const rng=st.rng||.07,p=B.price,res={};let live=p,lastTs=Date.now(),cons={};
+VIEWS.daytrade=async(M,ok)=>{const B=await baseData(st.coin);if(!ok())return;const rng=st.rng||.07,p=B.price,res={};let live=p,lastTs=Date.now(),cons={},lastW=null;
   M.innerHTML=`<div class="chips">${COINS.map(c=>`<button class="chip ${c===st.coin?'on':''}" data-c="${c}">${c}</button>`).join('')}</div>
   <div class="chips"><span class="chip on" title="Binance não responde da sua rede; a base é a Bybit">Bybit</span><span class="sep"></span>${RNG.map(r=>`<button class="chip ${r===rng?'on':''}" data-r="${r}">±${Math.round(r*100)}%</button>`).join('')}</div>
   <div class="hdr"><span class="big">${esc(B.coin)} <span id="lpx">${fp(p)}</span></span> <span id="lchg"></span> <span class="mut sm" id="cons">· calculando os mapas…</span></div>
@@ -415,7 +427,7 @@ VIEWS.daytrade=async(M,ok)=>{const B=await baseData(st.coin);if(!ok())return;con
     el.innerHTML=`<h3>${h.n}</h3>${g==null?`<div class="mut sm">sem zona dos dois lados em ±${Math.round(rng*100)}%</div>`:`<div class="ab"><span class="big2 up">▲ ${pc0(g)}</span><span class="big2 dn">▼ ${pc0(1-g)}</span></div><div class="ab mut sm"><span>acima primeiro</span><span>abaixo</span></div><div class="bar"><i style="width:${g*100}%"></i></div>`}${zoneLine(an.venda,live,B.sh,true)}${zoneLine(an.apoio,live,B.sh,false)}`;
     const D={...B,rng,trg:trigger(B.k15,an,+B.tk.fundingRate,B.oi1,B.sop?{ext:B.sop.last.ext}:null)};r.D=D;
     pn.innerHTML=liqPanel(D,an,r.m,h.k,h.n,[h.n,Math.max(h.h,1)],h.s);
-    const P={bins:r.m.bins,price:p,an,sh:B.sh,rng:Math.max(rng*2,.1)},hs=$('#h'+h.k),cs=$('#c'+h.k);mount(hs,()=>drawLiq(hs,false,P));mount(cs,()=>drawLiq(cs,true,P));
+    const P={bins:r.m.bins,price:p,an,sh:B.sh,rng:Math.max(rng*2,.1),walls:lastW&&lastW.list,hz:[h.n,Math.max(h.h,1)]},hs=$('#h'+h.k),cs=$('#c'+h.k);mount(hs,()=>drawLiq(hs,false,P));mount(cs,()=>drawLiq(cs,true,P));
     if(h.k==='1m'){const t=D.trg;$('#nota').innerHTML=`<h3>Como a nota do roteiro foi montada (mapa de 1 mês, ${t.dir})</h3><div class="scroll"><table><tr><th>Critério</th><th>Pontos</th><th>Máx.</th></tr>${t.parts.map(q=>`<tr><td>${esc(q[0])}</td><td>${q[1]}</td><td class="mut">${q[2]}</td></tr>`).join('')}</table></div>`;
       badges.squeeze=an.r10.s/Math.max(1,an.r10.l)>=3||an.r10.l/Math.max(1,an.r10.s)>=3?1:0;badges.liq=badges.squeeze;navs()}}
   /* preço ao vivo pela WebSocket pública da Bybit */
@@ -427,8 +439,8 @@ VIEWS.daytrade=async(M,ok)=>{const B=await baseData(st.coin);if(!ok())return;con
     const tick=setInterval(()=>{const e1=$('#lstat');if(e1&&ws.readyState===1)e1.textContent=`tempo real · Bybit · última atualização há ${Math.round((Date.now()-lastTs)/1000)} s`;const t=$('#rsit');if(t)t.innerHTML=rsiTiles(B,live)},2e3);
     cleanups.push(()=>{clearInterval(ping);clearInterval(tick);try{ws.close()}catch(x){}})}catch(e){}
   /* livro de ofertas, conferido a cada 5 s */
-  const book=async()=>{try{const w=await bookWalls(B.coin,live);const e=$('#book');if(!e)return;const tot=w.bs+w.as||1,near=z=>z&&live>=z.lo*.9985&&live<=z.hi*1.0015;
-    e.innerHTML=`<b>Livro de ofertas ao vivo</b> <span class="mut">(${esc(w.src)}, conferido a cada 5 s)</span><br>${w.venda?`<span class="dn">maior parede de venda ${fp(w.venda.lo)}–${fp(w.venda.hi)}</span> (${usd(w.venda.usd)} em ordens, ${pct(w.venda.lo/live-1)})${near(w.venda)?' <span class="pill">preço na parede</span>':''}`:''} · ${w.apoio?`<span class="up">maior apoio ${fp(w.apoio.lo)}–${fp(w.apoio.hi)}</span> (${usd(w.apoio.usd)} em ordens, ${pct(w.apoio.hi/live-1)})${near(w.apoio)?' <span class="pill">preço na parede</span>':''}`:''}<br><span class="mut">pressão no livro até ±2%: compras ${pc0(w.bs/tot)} · vendas ${pc0(w.as/tot)} · parede pode sumir, não prevê direção</span>`}catch(e){}};
+  const book=async()=>{try{const w=await bookWalls(B.coin,live);lastW=w;const e=$('#book');if(!e)return;const tot=w.bs+w.as||1,near=z=>z&&live>=z.lo*.9985&&live<=z.hi*1.0015;
+    e.innerHTML=`<b>Livro de ofertas ao vivo</b> <span class="mut">(${esc(w.src)}, conferido a cada 5 s)</span><br>${w.venda?`<span class="dn">maior parede de venda ${fp(w.venda.lo)}–${fp(w.venda.hi)}</span> (${usd(w.venda.usd)} em ordens, ${pct(w.venda.lo/live-1)})${near(w.venda)?' <span class="pill">preço na parede</span>':''}`:''} · ${w.apoio?`<span class="up">maior apoio ${fp(w.apoio.lo)}–${fp(w.apoio.hi)}</span> (${usd(w.apoio.usd)} em ordens, ${pct(w.apoio.hi/live-1)})${near(w.apoio)?' <span class="pill">preço na parede</span>':''}`:''}${(()=>{const rg3=w.apoio&&w.venda?probs3(live,{lo:w.venda.lo},{hi:w.apoio.hi},B.sh,4):null;return rg3?`<br><b>Regime pelo livro</b> <span class="mut">(maior apoio e maior parede como suporte e resistência, próximas 4 h)</span>: ↔ lateral ${pc0(rg3.no)} · <span class="dn">baixa ${pc0(rg3.dn)}</span> · <span class="up">alta ${pc0(rg3.up)}</span>`:''})()}<br><span class="mut">pressão no livro até ±2%: compras ${pc0(w.bs/tot)} · vendas ${pc0(w.as/tot)} · parede pode sumir, não prevê direção</span>`}catch(e){}};
   book();const bi=setInterval(book,5e3);cleanups.push(()=>clearInterval(bi));
   await Promise.all(HZ.map(async h=>{try{const[kl,oi]=await hzSeries(B.sym,h.k);if(!ok())return;const m=liqModel(kl,oi,p);res[h.k]={m,an:analyze(m,p,B.sh,rng)}}catch(e){res[h.k]={err:e.message}}if(!ok())return;fill(h);summary()}))};
 
@@ -467,6 +479,7 @@ VIEWS.todas=async(M,ok)=>{const hz0=st.allHz||'1d',rg=st.allRng||'auto',per=st.a
     const zc=(z,lbl,col,key)=>`<div class="zone"><div class="h"><span style="color:${col}">▬ ${lbl}</span><span class="pill">${esc(zoneStatus('all'+c+key,z,px))}</span></div>${z?`<div class="rng">${fp(z.lo)}–${fp(z.hi)}</div><div class="mut sm">${usd(z.usd)} · tocar em ${HZN[s.hk]}: ${pFmt(pTouch(px,(z.lo+z.hi)/2,s.sh,HZH[s.hk]))}</div><div class="rsi">RSI se o preço for a ${fp(lbl==='Apoio'?z.hi:z.lo)}:<br>${rsiLine(D,lbl==='Apoio'?z.hi:z.lo)}</div>`:`<div class="mut sm">sem zona em ±${Math.round(s.rng*100)}%</div>`}</div>`;
     el.innerHTML=`<div class="ab"><div><span class="big2" style="font-size:20px">${c} <span id="lp-${c}">${fp(px)}</span></span> <span class="mut sm">· mais perto: acima ${an.venda?`<b>${fp(an.venda.lo)}–${fp(an.venda.hi)}</b> (${pct(an.venda.lo/px-1)})`:'—'} · abaixo ${an.apoio?`<b>${fp(an.apoio.lo)}–${fp(an.apoio.hi)}</b> (${pct(an.apoio.hi/px-1)})`:'—'}</span></div>
       <div class="seg">${Object.entries(HZN).map(([k,n])=>`<button data-ph="${k}" data-pc="${c}" class="${k===s.hk?'on':''}">${n}</button>`).join('')}</div></div>
+    ${(()=>{const q=probs3(px,an.venda,an.apoio,s.sh,HZH[s.hk]);return q?`<div class="p3"><span class="up">▲ <b>${Math.round(q.up*100)}%</b> captura acima primeiro</span> · <span class="dn">▼ <b>${Math.round(q.dn*100)}%</b> abaixo</span> · <span class="mut">nenhuma ${Math.round(q.no*100)}% em ${HZN[s.hk]}</span></div>`:''})()}
     <div class="mut sm">${s.hk==='1d'?'posições abertas nas últimas 24 h':'posições abertas nos últimos 7 dias'} · alcance ±${Math.round(s.rng*100)}%${rg==='auto'?' (auto)':''}</div>
     <div class="mut sm" style="margin-top:6px"><span class="livedot"></span> RSI 14 · ao vivo</div><div class="tiles" id="rt-${c}">${[['SEM',s.kW],['DIA',s.kD],['4 H',s.k4h],['15 MIN',s.k15]].map(([n,k])=>gaugeTile(n,k,px)).join('')}</div>
     <div class="gat ${t.score>=70?'on':''}">${t.score>=70?'● GATILHO ATIVO':t.score>=50?'… AGUARDAR GATILHO':'○ SEM SETUP'} · ${t.dir}${t.missing15&&t.score>=50?' · falta o gatilho de 15 min':''} <b>${t.score}</b>/100 <span class="mut">nota do seu roteiro</span></div>
@@ -479,7 +492,7 @@ VIEWS.todas=async(M,ok)=>{const hz0=st.allHz||'1d',rg=st.allRng||'auto',per=st.a
     <div class="zones">${al?`<div class="wallalert"><div class="ab"><b>⚠ Tiraram ${al.kind==='apoio'?'o apoio':'a venda'}</b><button class="x" data-dx="${c}" aria-label="Fechar">✕</button></div><div class="ab"><b style="font-size:17px">${fp(al.lo)}–${fp(al.hi)}</b><span>${esc(al.time)}</span></div><div>${usd(al.from)} → ${usd(al.to)} (${pct(al.to/al.from-1,0)})</div></div>`:zc(an.apoio,'Apoio','#5b9bff','a')}${zc(an.venda,'Venda','#ef4444','v')}</div>`;
     for(const b of el.querySelectorAll('[data-ph]'))b.onclick=()=>{per[c]=b.dataset.ph;st.allPer=per;save();el.innerHTML=`<h3>${c}</h3><div class="mut sm">carregando ${HZN[b.dataset.ph]}…</div>`;load(c)};
     const dx=el.querySelector('[data-dx]');if(dx)dx.onclick=()=>{delete alerts[c];panel(c)};
-    const P={bins:s.m.bins,price:s.p,an,sh:s.sh,rng:Math.max(s.rng*2,.12)},h=$('#ha-'+c),cc=$('#ca-'+c);mount(h,()=>drawLiq(h,false,P));mount(cc,()=>drawLiq(cc,true,P))}
+    const P={bins:s.m.bins,price:s.p,an,sh:s.sh,rng:Math.max(s.rng*2,.12),hz:[HZN[s.hk],HZH[s.hk]]},h=$('#ha-'+c),cc=$('#ca-'+c);mount(h,()=>drawLiq(h,false,P));mount(cc,()=>drawLiq(cc,true,P))}
   const load=async c=>{try{S[c]=await coinAll(c,per[c]||hz0,rg)}catch(e){S[c]={err:e.message}}if(!ok())return;panel(c);drawCap();status()};
   /* preços ao vivo de todas as moedas */
   try{const ws=new WebSocket('wss://stream.bybit.com/v5/public/linear');ws.onopen=()=>ws.send(JSON.stringify({op:'subscribe',args:ALLC.map(c=>'tickers.'+c+'USDT')}));
