@@ -94,6 +94,19 @@ td.l{text-align:left;white-space:normal}
 .btn:hover{background:#353a41}
 .sec{margin-top:14px}
 .rsi-c{font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;min-height:32px;color:var(--mut)}
+.chip.on{background:#2c3036;color:var(--ink);border-color:#444}.sep{width:10px}
+.hdr{margin:6px 0 2px}.hdr .big{font-size:26px;font-weight:700;white-space:nowrap}
+.hdr2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.livedot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);vertical-align:middle}
+.tiles{display:flex;gap:8px;flex-wrap:wrap}.tile{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:84px}
+.tile small{display:block;color:var(--mut);font-size:10.5px}.tile b{font-size:17px}.tile.lo b{color:var(--amber)}.tile.hi b{color:var(--red)}
+.hzgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+@media(max-width:1000px){.hzgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hzc .sm{margin-top:6px}.big2{font-size:24px;font-weight:600;white-space:nowrap}
+.ab{display:flex;justify-content:space-between;gap:8px}.bar{height:4px;background:var(--red);border-radius:2px;margin:6px 0}.bar i{display:block;height:100%;background:var(--green);border-radius:2px}
+.btn.sm{padding:5px 10px;min-height:32px;font-size:12px}
 </style>
 <main id="main"><div class="status">Carregando…</div></main>
 <div class="tip" id="tip"></div>
@@ -109,7 +122,7 @@ const usd=v=>{v=Math.abs(v);return v>=1e9?'US$ '+nf(v/1e9,2)+' bi':v>=1e6?'US$ '
 const pct=(v,d=1)=>(v>0?'+':'')+nf(v*100,d)+'%';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const COINS=['BTC','ETH','SOL','XRP','BNB','DOGE','HYPE','SUI'];
+const COINS=['BTC','ETH','SOL','XRP','NEAR','ONDO','UNI','ZEC','HYPE','AAVE','BNB','DOGE','SUI'];
 const BY='https://api.bybit.com/v5/market/';
 const HL='https://api.hyperliquid.xyz/info';
 const BG='https://bitcoin-data.com/v1/';
@@ -130,9 +143,9 @@ const ticker=sym=>cached('t'+sym,15e3,async()=>(await by(`tickers?category=linea
 const allTickers=()=>cached('tall',30e3,async()=>(await by('tickers?category=linear')).list);
 const fundingHist=sym=>cached('f'+sym,300e3,async()=>(await by(`funding/history?category=linear&symbol=${sym}&limit=200`)).list.map(x=>({t:+x.fundingRateTimestamp,f:+x.fundingRate})).reverse());
 const lsRatio=sym=>cached('ls'+sym,300e3,async()=>(await by(`account-ratio?category=linear&symbol=${sym}&period=1h&limit=72`)).list.map(x=>({t:+x.timestamp,b:+x.buyRatio})).reverse());
-const bookBy=sym=>cached('ob'+sym,10e3,()=>by(`orderbook?category=linear&symbol=${sym}&limit=500`));
+const bookBy=sym=>cached('ob'+sym,4e3,()=>by(`orderbook?category=linear&symbol=${sym}&limit=500`));
 const hlCtx=()=>cached('hlctx',30e3,()=>hl({type:'metaAndAssetCtxs'}));
-const hlBook=coin=>cached('hlb'+coin,10e3,()=>hl({type:'l2Book',coin,nSigFigs:3}));
+const hlBook=coin=>cached('hlb'+coin,4e3,()=>hl({type:'l2Book',coin,nSigFigs:3}));
 /* BGeometrics: plano grátis tem limite de chamadas por hora, então guardo 6 h no navegador */
 async function bg(path){const key='ps-bg-'+path;let c=null;try{c=JSON.parse(localStorage.getItem(key))}catch(e){}
   if(c&&Date.now()-c.t<6*3600e3){dot('d-bg',1);return c.d}
@@ -164,7 +177,7 @@ function liqModel(kl,oi,price){const n=kl.length,O=new Float64Array(n);let k=0;
   for(let i=0;i<n;i++){while(k+1<oi.length&&oi[k+1].t<=kl[i].t)k++;const a=oi[k],b=oi[k+1];O[i]=b&&kl[i].t>=a.t?a.oi+(b.oi-a.oi)*(kl[i].t-a.t)/(b.t-a.t):a.oi}
   const smin=new Float64Array(n+1),smax=new Float64Array(n+1),S=new Float64Array(n+1);smin[n]=Infinity;smax[n]=-Infinity;S[n]=1;
   for(let i=n-1;i>=0;i--){smin[i]=Math.min(smin[i+1],kl[i].l);smax[i]=Math.max(smax[i+1],kl[i].h);const d=i+1<n?O[i+1]-O[i]:0;S[i]=S[i+1]*(1-(d<0&&O[i]>0?Math.min(.9,-d/O[i]):0))}
-  const step=niceStep(price*.004),lo=price*.6,hi=price*1.55,nb=Math.ceil((hi-lo)/step),b0=Math.floor(lo/step);
+  const step=niceStep(price*.002),lo=price*.45,hi=price*1.6,nb=Math.ceil((hi-lo)/step),b0=Math.floor(lo/step);
   const bins=Array.from({length:nb},(_,j)=>({lo:(b0+j)*step,hi:(b0+j+1)*step,L:[0,0,0],S:[0,0,0]}));
   const mm=.004;
   for(let i=1;i<n;i++){const d=O[i]-O[i-1];if(d<=0)continue;const c=kl[i],tp=(c.h+c.l+c.c)/3,rng=c.h-c.l||1,ls=clamp(.5+.25*(c.c-c.o)/rng,.25,.75),not=d*tp*S[i];
@@ -174,11 +187,11 @@ function liqModel(kl,oi,price){const n=kl.length,O=new Float64Array(n);let k=0;
   for(const b of bins){b.l=b.L[0]+b.L[1]+b.L[2];b.s=b.S[0]+b.S[1]+b.S[2];b.tot=b.l+b.s}
   return{bins,step}}
 
-function analyze(model,price,sh,kl15){const{bins}=model;const up=bins.filter(b=>b.lo>=price),dn=bins.filter(b=>b.hi<=price).reverse();
+function analyze(model,price,sh,W=.1){const{bins}=model;const up=bins.filter(b=>b.lo>=price),dn=bins.filter(b=>b.hi<=price).reverse();
   let a=0;for(const b of up){a+=b.s;b.cum=a}a=0;for(const b of dn){a+=b.l;b.cum=a}
   const near=(arr,f,w)=>arr.filter(b=>Math.abs(b.lo/price-1)<=w).reduce((s,b)=>s+b[f],0);
   const r5={s:near(up,'s',.05),l:near(dn,'l',.05)},r10={s:near(up,'s',.1),l:near(dn,'l',.1)};
-  const zone=(arr,f)=>{const w=arr.filter(b=>Math.abs(b.lo/price-1)<=.1);if(!w.length)return null;const mx=Math.max(...w.map(b=>b[f]));if(!mx)return null;
+  const zone=(arr,f)=>{const w=arr.filter(b=>Math.abs(b.lo/price-1)<=W);if(!w.length)return null;const mx=Math.max(...w.map(b=>b[f]));if(!mx)return null;
     const i=w.findIndex(b=>b[f]>=mx*.35);if(i<0)return null;let j=i;while(j+1<w.length&&w[j+1][f]>=mx*.2&&j-i<3)j++;const z=w.slice(i,j+1);
     return{lo:Math.min(...z.map(b=>b.lo)),hi:Math.max(...z.map(b=>b.hi)),usd:z.reduce((s,b)=>s+b[f],0)}};
   const apoio=zone(dn,'l'),venda=zone(up,'s');
@@ -207,9 +220,10 @@ function showTip(e,html){tip.innerHTML=html;tip.style.display='block';const w=ti
 const hideTip=()=>tip.style.display='none';
 const observers=[];
 function mount(el,draw){draw();const ro=new ResizeObserver(()=>draw());ro.observe(el);observers.push(ro)}
-function unmountAll(){while(observers.length)observers.pop().disconnect()}
+const cleanups=[];
+function unmountAll(){while(observers.length)observers.pop().disconnect();while(cleanups.length)try{cleanups.pop()()}catch(e){}}
 
-function drawLiq(svg,cum,P){const{bins,price,an,sh,hz}=P;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+function drawLiq(svg,cum,P){const{price,sh}=P;const rr=P.rng||.5;const bins=P.bins.filter(b=>b.hi>=price*(1-rr)&&b.lo<=price*(1+rr));const an={...P.an,up:P.an.up.filter(b=>b.lo<=price*(1+rr)),dn:P.an.dn.filter(b=>b.hi>=price*(1-rr))};const W=svg.clientWidth,H=svg.clientHeight;if(!W||!bins.length)return;
   const x=v=>(v-bins[0].lo)/(bins.at(-1).hi-bins[0].lo)*W;
   if(!cum){const mx=Math.max(...bins.map(b=>b.tot))||1,y=v=>(H-18)*(1-v/mx);const bw=Math.max(1,x(bins[0].hi)-x(bins[0].lo)-1);
     const cols=['#1d4ed8','#3b82f6','#f59e0b'];let s='';
@@ -304,12 +318,12 @@ function zoneStatus(key,z,price){if(!z)return'—';const p=prevZones[key];prevZo
   if(price>=z.lo&&price<=z.hi||d<.005)return'preço a '+nf(d*100,2)+'%';if(p==null)return'medindo';return z.usd>=p*.97?'firme':'enfraquecendo'}
 function rsiLine(D,lvl){const r=[['SEMANA',D.kW],['DIA',D.kD],['4 H',D.k4h],['15 MIN',D.k15]].map(([n,k])=>{const v=rsiAt(k,lvl);return`${n} <b class="rsi-c" style="color:${v<30?'#f5b300':v>70?'#ef4444':'#e8eaed'}">${nf(v,1)}</b>`});
   const d=rsiAt(D.kD,lvl);return r.join(' · ')+` <span class="mut">${d<30?'sobrevenda':d>70?'sobrecompra':''}</span>`}
-function liqPanel(D,an,model,id,title,hz){const z=(k,zz,lbl,c)=>`<div class="zone"><div class="h"><span style="color:${c}">▬ ${lbl}</span><span class="pill">${esc(zoneStatus(D.coin+id+k,zz,D.price))}</span></div>${zz?`<div class="rng">${fp(zz.lo)}–${fp(zz.hi)}</div><div class="mut sm">${usd(zz.usd)} · chance de tocar em ${hz[0]}: ${pFmt(pTouch(D.price,(zz.lo+zz.hi)/2,D.sh,hz[1]))}</div><div class="rsi">RSI se o preço for a ${fp(lbl==='Apoio'?zz.hi:zz.lo)}:<br>${rsiLine(D,lbl==='Apoio'?zz.hi:zz.lo)}</div>`:'<div class="mut sm">sem zona relevante em ±10%</div>'}</div>`;
+function liqPanel(D,an,model,id,title,hz,sub){const z=(k,zz,lbl,c)=>`<div class="zone"><div class="h"><span style="color:${c}">▬ ${lbl}</span><span class="pill">${esc(zoneStatus(D.coin+id+k,zz,D.price))}</span></div>${zz?`<div class="rng">${fp(zz.lo)}–${fp(zz.hi)}</div><div class="mut sm">${usd(zz.usd)} · chance de tocar em ${hz[0]}: ${pFmt(pTouch(D.price,(zz.lo+zz.hi)/2,D.sh,hz[1]))}</div><div class="rsi">RSI se o preço for a ${fp(lbl==='Apoio'?zz.hi:zz.lo)}:<br>${rsiLine(D,lbl==='Apoio'?zz.hi:zz.lo)}</div>`:`<div class="mut sm">sem zona relevante em ±${nf((D.rng||.1)*100,0)}%</div>`}</div>`;
   const t=D.trg,ch=pct(+D.tk.price24hPcnt,2);
   return`<div class="card"><h3>${esc(title)}</h3>
   ${t.ev?`<div class="alert">↻ <b>15 min: ${esc(t.ev.t)}.</b> ${esc(t.ev.txt)} Sozinho não prevê direção.</div>`:''}
   <div class="gat ${t.score>=70?'on':''}">${t.score>=70?'● GATILHO ATIVO':t.score>=50?'… AGUARDAR GATILHO':'○ SEM SETUP'} · ${t.dir}${t.missing15&&t.score>=50?' · falta o gatilho de 15 min':''} <b>${t.score}</b>/100<br><span class="mut">nota do seu roteiro</span></div>
-  <div class="mut sm full">${id==='s'?'últimos 30 dias em velas de 15 min':'últimos 90 dias em velas de 1 h · acumula posições antigas (o modelo só tira as liquidadas e o que o OI mostra que fechou)'}</div>
+  <div class="mut sm full">${esc(sub||'')}</div>
   <div class="strip"><span class="a">apoio ${an.apoio?fp(an.apoio.lo)+'–'+fp(an.apoio.hi)+' · '+usd(an.apoio.usd):'—'}</span><span>agora <b>${fp(D.price)}</b> <span class="${+D.tk.price24hPcnt>=0?'up':'dn'}">${ch}</span></span><span class="v">venda ${an.venda?fp(an.venda.lo)+'–'+fp(an.venda.hi)+' · '+usd(an.venda.usd):'—'}</span></div>
   ${an.cUp?`<div class="sm am">⚡ possível cascata acima: se liquidar ${fp(an.cUp.from)} → até ${fp(an.cUp.to)} (${usd(an.cUp.usd)} numa faixa de ${nf(an.cUp.w*100,1)}% do preço)</div>`:''}
   ${an.cDn?`<div class="sm am">⚡ possível cascata abaixo: se liquidar ${fp(an.cDn.from)} → até ${fp(an.cDn.to)} (${usd(an.cDn.usd)} numa faixa de ${nf(an.cDn.w*100,1)}%)</div>`:''}
@@ -320,12 +334,91 @@ function liqPanel(D,an,model,id,title,hz){const z=(k,zz,lbl,c)=>`<div class="zon
   <div class="zones">${z('a',an.apoio,'Apoio','#5b9bff')}${z('v',an.venda,'Venda','#ef4444')}</div></div>`}
 
 const VIEWS={};
-VIEWS.daytrade=async(M,ok)=>{const D=await liqData(st.coin);if(!ok())return;
+VIEWS.classico=async(M,ok)=>{const D=await liqData(st.coin);if(!ok())return;
   const t=D.trg;badges.squeeze=D.aS.r10.s/Math.max(1,D.aS.r10.l)>=3||D.aS.r10.l/Math.max(1,D.aS.r10.s)>=3?1:0;badges.liq=badges.squeeze;navs();
-  M.innerHTML=`<div class="grid2">${liqPanel(D,D.aS,D.short,'s','Janela curta · 30 dias',['1 mês',720])}${liqPanel(D,D.aL,D.long,'l','Janela longa · 90 dias',['3 meses',2160])}</div>
+  M.innerHTML=`<div class="grid2">${liqPanel(D,D.aS,D.short,'s','Janela curta · 30 dias',['1 mês',720],'últimos 30 dias em velas de 15 min')}${liqPanel(D,D.aL,D.long,'l','Janela longa · 90 dias',['3 meses',2160],'últimos 90 dias em velas de 1 h')}</div>
   <div class="card sec full"><h3>Como a nota do roteiro foi montada (${t.dir})</h3><div class="scroll"><table><tr><th>Critério</th><th>Pontos</th><th>Máx.</th></tr>${t.parts.map(p=>`<tr><td>${esc(p[0])}</td><td>${p[1]}</td><td class="mut">${p[2]}</td></tr>`).join('')}</table></div>
   <p class="mut sm">Valores em US$ são estimativas a partir do OI e das velas da Bybit (só essa corretora). A proporção entre os dois lados é o que mais importa. Ferramenta de leitura, não recomendação de investimento.</p></div>`;
   for(const[id,m,a]of[['s',D.short,D.aS],['l',D.long,D.aL]]){const P={bins:m.bins,price:D.price,an:a,sh:D.sh};const h=$('#h'+id),c=$('#c'+id);mount(h,()=>drawLiq(h,false,P));mount(c,()=>drawLiq(c,true,P))}};
+
+/* ---------- Daytrade v2: vários mapas por horizonte, consenso, livro e preço ao vivo ---------- */
+const HZ=[{k:'1h',n:'1 hora',s:'posições abertas na última 1 h',h:1},{k:'4h',n:'4 horas',s:'posições abertas nas últimas 4 h',h:4},{k:'1d',n:'1 dia',s:'posições abertas nas últimas 24 h',h:24},{k:'1w',n:'1 semana',s:'posições abertas nos últimos 7 dias',h:168},
+  {k:'1m',n:'1 mês',s:'posições dos últimos 30 dias (velas de 15 min)',h:720},{k:'3m',n:'3 meses',s:'posições dos últimos 90 dias (velas de 1 h)',h:2160},{k:'6m',n:'6 meses',s:'posições dos últimos 180 dias (velas de 4 h)',h:4320},{k:'1y',n:'1 ano',s:'posições dos últimos 365 dias (velas diárias)',h:8760}];
+const RNG=[.03,.05,.07,.15,.25,.5];
+async function hzSeries(sym,k){switch(k){
+  case'1h':case'4h':case'1d':{const[kl,oi]=await Promise.all([klines(sym,'5',288),openInterest(sym,'5min',300)]);return[kl.slice(-(k==='1h'?13:k==='4h'?49:288)),oi]}
+  case'1w':return Promise.all([klines(sym,'15',672),openInterest(sym,'15min',680)]);
+  case'1m':return Promise.all([klines(sym,'15',2880),openInterest(sym,'1h',720)]);
+  case'3m':return Promise.all([klines(sym,'60',2160),openInterest(sym,'4h',540)]);
+  case'6m':return Promise.all([klines(sym,'240',1080),openInterest(sym,'4h',1090)]);
+  default:return Promise.all([klines(sym,'D',365),openInterest(sym,'1d',370)])}}
+async function baseData(coin){const sym=coin+'USDT';
+  const[k15,oi1,k1h,k4h,kD,kW,tk,sop]=await Promise.all([klines(sym,'15',2880),openInterest(sym,'1h',720),klines(sym,'60',720),klines(sym,'240',300),klines(sym,'D',300),klines(sym,'W',120),ticker(sym),coin==='BTC'?getSopr().catch(()=>null):null]);
+  return{coin,sym,k15,oi1,k1h,k4h,kD,kW,tk,sop,price:+tk.lastPrice,sh:sigmaH(k1h,60)}}
+/* chance de pegar a zona de cima antes da de baixo: passeio aleatório sem tendência entre duas barreiras (só distância) */
+const upFirst=(p,U,L)=>U&&L?clamp(Math.log(p/L.hi)/Math.log(U.lo/L.hi),0,1):null;
+function consensus(res,side,p){const zs=HZ.map(h=>res[h.k]?.an?.[side]).filter(Boolean);if(!zs.length)return null;const tol=p*.003;
+  const sc=zs.map(z=>({z,n:zs.filter(o=>o.lo<=z.hi+tol&&o.hi>=z.lo-tol).length,d:Math.abs((side==='venda'?z.lo:z.hi)/p-1)})).sort((a,b)=>a.d-b.d);
+  const pk=sc.find(x=>x.n>=2)||sc[0];return{...pk.z,n:pk.n,tot:zs.length}}
+async function bookWalls(coin,price){const[ob,hb]=await Promise.all([bookBy(coin+'USDT').catch(()=>null),hlBook(coin).catch(()=>null)]);const step=niceStep(price*.002),m=new Map();
+  const add=(px,q,side)=>{px=+px;const lo=Math.floor(px/step)*step,k=side+lo;const o=m.get(k)||{lo,hi:lo+step,usd:0,side};o.usd+=px*q;m.set(k,o)};
+  if(ob){ob.b.forEach(([a,q])=>add(a,+q,'b'));ob.a.forEach(([a,q])=>add(a,+q,'a'))}
+  if(hb){hb.levels[0].forEach(l=>add(l.px,+l.sz,'b'));hb.levels[1].forEach(l=>add(l.px,+l.sz,'a'))}
+  const all=[...m.values()].filter(x=>Math.abs(x.lo/price-1)<.03),bid=all.filter(x=>x.side==='b'),ask=all.filter(x=>x.side==='a');
+  const big=a=>a.reduce((r,x)=>!r||x.usd>r.usd?x:r,null),s2=a=>a.filter(x=>Math.abs(x.lo/price-1)<=.02).reduce((t,x)=>t+x.usd,0);
+  return{apoio:big(bid),venda:big(ask),bs:s2(bid),as:s2(ask),src:[ob&&'Bybit',hb&&'Hyperliquid'].filter(Boolean).join(' + ')}}
+let actx=null;function beep(up){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=up?880:440;g.gain.value=.08;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.3)}catch(e){}}
+function rsiTiles(B,px){return[['SEM',B.kW],['DIA',B.kD],['4 H',B.k4h],['15 MIN',B.k15]].map(([n,k])=>{const v=rsiAt(k,px),pv=rsiArr(k.map(x=>x.c)).at(-2);
+  return`<div class="tile ${v<30?'lo':v>70?'hi':''}"><small>${n}</small><b>${nf(v,1)}</b> <span class="${v>=pv?'up':'dn'}">${v>=pv?'▲':'▼'}</span></div>`}).join('')}
+const pc0=v=>Math.round(v*100)+'%';
+function zoneLine(z,p,sh,up){if(!z)return`<div class="mut sm">${up?'▲':'▼'} sem zona no alcance</div>`;const e=up?z.lo:z.hi;
+  return`<div class="sm"><span class="${up?'up':'dn'}">${up?'▲':'▼'}</span> <b>${fp(z.lo)}–${fp(z.hi)}</b> ${pct(e/p-1)}<br><span class="mut">${pFmt(pTouch(p,e,sh,1))} em 1 h · ${pFmt(pTouch(p,e,sh,4))} em 4 h · ${pFmt(pTouch(p,e,sh,24))} em 24 h</span></div>`}
+
+VIEWS.daytrade=async(M,ok)=>{const B=await baseData(st.coin);if(!ok())return;const rng=st.rng||.07,p=B.price,res={};let live=p,lastTs=Date.now(),cons={};
+  M.innerHTML=`<div class="chips">${COINS.map(c=>`<button class="chip ${c===st.coin?'on':''}" data-c="${c}">${c}</button>`).join('')}</div>
+  <div class="chips"><span class="chip on" title="Binance não responde da sua rede; a base é a Bybit">Bybit</span><span class="sep"></span>${RNG.map(r=>`<button class="chip ${r===rng?'on':''}" data-r="${r}">±${Math.round(r*100)}%</button>`).join('')}</div>
+  <div class="hdr"><span class="big">${esc(B.coin)} <span id="lpx">${fp(p)}</span></span> <span id="lchg"></span> <span class="mut sm" id="cons">· calculando os mapas…</span></div>
+  <div class="hdr2"><span class="mut sm"><span class="livedot"></span> ao vivo · <span id="lstat">conectando à Bybit…</span></span><button class="btn sm" id="snd">${st.sound?'🔔 Aviso sonoro ligado':'🔕 Aviso sonoro desligado'}</button></div>
+  <div class="tiles" id="rsit">${rsiTiles(B,p)}</div><div class="mut sm" style="margin:4px 0 10px">RSI 14 ao vivo (a vela atual usa o preço de agora; seta = comparado à vela anterior)</div>
+  <div class="grid2"><div class="card" id="zUp"><div class="mut sm">▲ zona acima</div><div class="big2">…</div></div><div class="card" id="zDn"><div class="mut sm">▼ zona abaixo</div><div class="big2">…</div></div></div>
+  <div class="card sec" id="geral"><b>Geral</b> <span class="mut sm">aguardando os mapas</span></div>
+  <div class="hzgrid">${HZ.map(h=>`<div class="card hzc" id="hc-${h.k}"><h3>${h.n}</h3><div class="mut sm">carregando ${h.n}…</div></div>`).join('')}</div>
+  <div class="card sm" id="book">Lendo o livro de ofertas…</div>
+  <div class="grid2 sec">${HZ.map(h=>`<div id="hp-${h.k}"><div class="card"><h3>${h.n}</h3><div class="mut sm">carregando…</div></div></div>`).join('')}</div>
+  <div class="card sec full" id="nota"></div>
+  <p class="mut sm">Valores em US$ são estimativas a partir do OI e das velas da Bybit. "Acima/abaixo primeiro" usa só a distância até as zonas mais próximas (passeio aleatório), não prevê direção. Ferramenta de leitura, não recomendação de investimento.</p>`;
+  for(const b of document.querySelectorAll('.chip[data-c]'))b.onclick=()=>{st.coin=b.dataset.c;$('#coin').value=st.coin;save();render()};
+  for(const b of document.querySelectorAll('.chip[data-r]'))b.onclick=()=>{st.rng=+b.dataset.r;save();render()};
+  $('#snd').onclick=()=>{st.sound=!st.sound;save();if(st.sound)beep(true);$('#snd').textContent=st.sound?'🔔 Aviso sonoro ligado':'🔕 Aviso sonoro desligado'};
+  const chg=()=>{const pv=+B.tk.prevPrice24h,d=live-pv;const e=$('#lchg');if(e){e.className=d>=0?'up':'dn';e.textContent=(d>=0?'▲ +':'▼ ')+fp(Math.abs(d)).replace(/^/,d>=0?'':'−')+' ('+pct(live/pv-1,2)+')'}};chg();
+  function summary(){const U=consensus(res,'venda',live),L=consensus(res,'apoio',live);cons={U,L};const done=HZ.filter(h=>res[h.k]&&!res[h.k].err).length;
+    const c=$('#cons');if(c)c.textContent=`· mais perto em vários mapas: acima ${U?fp(U.lo)+'–'+fp(U.hi)+' ('+pct(U.lo/live-1)+', '+U.n+' mapas)':'—'} · abaixo ${L?fp(L.lo)+'–'+fp(L.hi)+' ('+pct(L.hi/live-1)+', '+L.n+' mapas)':'—'}`;
+    const card=(z,up)=>z?`<div class="mut sm">${up?'▲ zona acima':'▼ zona abaixo'}</div><div class="big2 ${up?'up':'dn'}">${pct((up?z.lo:z.hi)/live-1)}</div><div class="sm"><b>${fp(z.lo)}–${fp(z.hi)}</b> est. · nos ${z.n} de ${z.tot} mapas</div><div class="mut sm">chance de tocar: ${pFmt(pTouch(live,up?z.lo:z.hi,B.sh,24))} em 24 h · ${pFmt(pTouch(live,up?z.lo:z.hi,B.sh,4))} em 4 h</div>`:`<div class="mut sm">${up?'▲ zona acima':'▼ zona abaixo'}</div><div class="big2">—</div><div class="mut sm">nenhuma zona em ±${Math.round(rng*100)}%: aumente o alcance</div>`;
+    $('#zUp').innerHTML=card(U,true);$('#zDn').innerHTML=card(L,false);
+    const ps=HZ.map(h=>res[h.k]?.an?upFirst(live,res[h.k].an.venda,res[h.k].an.apoio):null).filter(v=>v!=null);const g=upFirst(live,U,L);
+    $('#geral').innerHTML=g==null?`<b>Geral</b> <span class="mut sm">sem zonas dos dois lados no alcance ±${Math.round(rng*100)}%</span>`:`<div class="ab"><span><b>Geral</b> <span class="mut sm">${done} mapas</span></span><span class="mut sm">média dos mapas: ${pc0(ps.reduce((a,b)=>a+b,0)/ps.length)} acima</span></div><div class="ab"><span class="big2 up">▲ ${pc0(g)}</span><span class="big2 dn">▼ ${pc0(1-g)}</span></div><div class="ab mut sm"><span>acima primeiro (só distância)</span><span>abaixo</span></div><div class="bar"><i style="width:${g*100}%"></i></div>`}
+  function fill(h){const r=res[h.k],el=$('#hc-'+h.k),pn=$('#hp-'+h.k);if(!el)return;
+    if(r.err){el.innerHTML=`<h3>${h.n}</h3><div class="mut sm err">não carregou: ${esc(r.err)}</div>`;pn.innerHTML='';return}
+    const{an}=r,g=upFirst(live,an.venda,an.apoio);
+    el.innerHTML=`<h3>${h.n}</h3>${g==null?`<div class="mut sm">sem zona dos dois lados em ±${Math.round(rng*100)}%</div>`:`<div class="ab"><span class="big2 up">▲ ${pc0(g)}</span><span class="big2 dn">▼ ${pc0(1-g)}</span></div><div class="ab mut sm"><span>acima primeiro</span><span>abaixo</span></div><div class="bar"><i style="width:${g*100}%"></i></div>`}${zoneLine(an.venda,live,B.sh,true)}${zoneLine(an.apoio,live,B.sh,false)}`;
+    const D={...B,rng,trg:trigger(B.k15,an,+B.tk.fundingRate,B.oi1,B.sop?{ext:B.sop.last.ext}:null)};r.D=D;
+    pn.innerHTML=liqPanel(D,an,r.m,h.k,h.n,[h.n,Math.max(h.h,1)],h.s);
+    const P={bins:r.m.bins,price:p,an,sh:B.sh,rng:Math.max(rng*2,.1)},hs=$('#h'+h.k),cs=$('#c'+h.k);mount(hs,()=>drawLiq(hs,false,P));mount(cs,()=>drawLiq(cs,true,P));
+    if(h.k==='1m'){const t=D.trg;$('#nota').innerHTML=`<h3>Como a nota do roteiro foi montada (mapa de 1 mês, ${t.dir})</h3><div class="scroll"><table><tr><th>Critério</th><th>Pontos</th><th>Máx.</th></tr>${t.parts.map(q=>`<tr><td>${esc(q[0])}</td><td>${q[1]}</td><td class="mut">${q[2]}</td></tr>`).join('')}</table></div>`;
+      badges.squeeze=an.r10.s/Math.max(1,an.r10.l)>=3||an.r10.l/Math.max(1,an.r10.s)>=3?1:0;badges.liq=badges.squeeze;navs()}}
+  /* preço ao vivo pela WebSocket pública da Bybit */
+  try{const ws=new WebSocket('wss://stream.bybit.com/v5/public/linear');ws.onopen=()=>ws.send(JSON.stringify({op:'subscribe',args:['tickers.'+B.sym]}));
+    ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return}const px=d.data&&+d.data.lastPrice;if(!px)return;const prev=live;live=px;lastTs=Date.now();const e1=$('#lpx');if(e1)e1.textContent=fp(px);chg();
+      if(st.sound&&cons.U&&prev<cons.U.lo&&px>=cons.U.lo)beep(true);if(st.sound&&cons.L&&prev>cons.L.hi&&px<=cons.L.hi)beep(false)};
+    ws.onerror=()=>{const e1=$('#lstat');if(e1)e1.textContent='sem conexão em tempo real (atualiza a cada 2 min)'};
+    const ping=setInterval(()=>{try{ws.readyState===1&&ws.send('{"op":"ping"}')}catch(x){}},20e3);
+    const tick=setInterval(()=>{const e1=$('#lstat');if(e1&&ws.readyState===1)e1.textContent=`tempo real · Bybit · última atualização há ${Math.round((Date.now()-lastTs)/1000)} s`;const t=$('#rsit');if(t)t.innerHTML=rsiTiles(B,live)},2e3);
+    cleanups.push(()=>{clearInterval(ping);clearInterval(tick);try{ws.close()}catch(x){}})}catch(e){}
+  /* livro de ofertas, conferido a cada 5 s */
+  const book=async()=>{try{const w=await bookWalls(B.coin,live);const e=$('#book');if(!e)return;const tot=w.bs+w.as||1,near=z=>z&&live>=z.lo*.9985&&live<=z.hi*1.0015;
+    e.innerHTML=`<b>Livro de ofertas ao vivo</b> <span class="mut">(${esc(w.src)}, conferido a cada 5 s)</span><br>${w.venda?`<span class="dn">maior parede de venda ${fp(w.venda.lo)}–${fp(w.venda.hi)}</span> (${usd(w.venda.usd)} em ordens, ${pct(w.venda.lo/live-1)})${near(w.venda)?' <span class="pill">preço na parede</span>':''}`:''} · ${w.apoio?`<span class="up">maior apoio ${fp(w.apoio.lo)}–${fp(w.apoio.hi)}</span> (${usd(w.apoio.usd)} em ordens, ${pct(w.apoio.hi/live-1)})${near(w.apoio)?' <span class="pill">preço na parede</span>':''}`:''}<br><span class="mut">pressão no livro até ±2%: compras ${pc0(w.bs/tot)} · vendas ${pc0(w.as/tot)} · parede pode sumir, não prevê direção</span>`}catch(e){}};
+  book();const bi=setInterval(book,5e3);cleanups.push(()=>clearInterval(bi));
+  await Promise.all(HZ.map(async h=>{try{const[kl,oi]=await hzSeries(B.sym,h.k);if(!ok())return;const m=liqModel(kl,oi,p);res[h.k]={m,an:analyze(m,p,B.sh,rng)}}catch(e){res[h.k]={err:e.message}}if(!ok())return;fill(h);summary()}))};
 
 VIEWS.squeeze=async(M,ok)=>{const D=await liqData(st.coin);if(!ok())return;const a=D.aL,p=D.price;
   const lv=[.02,.05,.1,.2,.3,.45];const sumTo=(arr,w)=>arr.filter(b=>Math.abs(b.lo/p-1)<=w).reduce((s,b)=>s+(b.lo>=p?b.s:b.l),0);
@@ -407,7 +500,18 @@ VIEWS.trend=async(M,ok)=>{const TF=[['15 min','15'],['1 h','60'],['4 h','240'],[
   const rows=ks.map((k,i)=>{const cl=k.map(x=>x.c),p=cl.at(-1),e20=ema(cl,20).at(-1),e50=ema(cl,50).at(-1),e200=cl.length>=200?ema(cl,200).at(-1):null,r=rsiLast(cl);
     let sc=0;sc+=p>e20?1:-1;sc+=e20>e50?1:-1;if(e200)sc+=e50>e200?1:-1;const v=sc>=2?['alta','up']:sc<=-2?['baixa','dn']:['lateral','am'];return{tf:TF[i][0],p,e20,e50,e200,r,v}});
   M.innerHTML=`<div class="card"><h3>Trend · ${esc(st.coin)}</h3><p class="mut sm">Alta = preço acima da EMA 20, EMA 20 acima da 50 e 50 acima da 200. Baixa = o contrário.</p><div class="scroll"><table><tr><th>Tempo gráfico</th><th>Tendência</th><th>EMA 20</th><th>EMA 50</th><th>EMA 200</th><th>RSI</th></tr>
-  ${rows.map(r=>`<tr><td>${r.tf}</td><td class="${r.v[1]}"><b>${r.v[0]}</b></td><td>${fp(r.e20)}</td><td>${fp(r.e50)}</td><td>${r.e200?fp(r.e200):'—'}</td><td>${nf(r.r,1)}</td></tr>`).join('')}</table></div></div>`};
+  ${rows.map(r=>`<tr><td>${r.tf}</td><td class="${r.v[1]}"><b>${r.v[0]}</b></td><td>${fp(r.e20)}</td><td>${fp(r.e50)}</td><td>${r.e200?fp(r.e200):'—'}</td><td>${nf(r.r,1)}</td></tr>`).join('')}</table></div></div>`+weekCard(ks[4])};
+/* vela semanal: o que falta para fechar verde, virar martelo e fazer fundo mais alto */
+function weekCard(w){const c=w.at(-1),pw=w.at(-2),now=c.c,rg=c.h-c.l||1,ham=Math.max(c.o,c.l+rg*2/3);
+  const end=c.t+7*864e5,left=Math.max(0,end-Date.now()),dd=Math.floor(left/864e5),hh=Math.floor(left%864e5/36e5);
+  const row=(t,lvl,okk,extra)=>`<tr><td class="l">${t}</td><td>${fp(lvl)}</td><td>${pct(lvl/now-1)}</td><td class="${okk?'up':'dn'}">${okk?'já está':'falta'}</td><td class="l mut">${extra||''}</td></tr>`;
+  return`<div class="card sec"><h3>Vela semanal · fecha domingo às 21 h de Brasília (faltam ${dd} d ${hh} h)</h3>
+  <p class="mut sm">Abertura ${fp(c.o)} · máxima ${fp(c.h)} · mínima ${fp(c.l)} · agora ${fp(now)} · semana passada fechou em ${fp(pw.c)} (mínima ${fp(pw.l)})</p>
+  <div class="scroll"><table><tr><th>Para a semana…</th><th>Precisa fechar acima de</th><th>Distância</th><th>Status</th><th></th></tr>
+  ${row('fechar verde',c.o,now>=c.o)}
+  ${row('virar martelo (sombra compradora longa)',ham,now>=ham,'corpo no terço de cima da vela')}
+  ${row('fechar acima do fechamento anterior',pw.c,now>=pw.c)}
+  </table></div><p class="sm" style="margin-bottom:0">Fundo desta semana ${c.l>pw.l?`<b class="up">mais alto</b> que o da semana passada`:`<b class="dn">mais baixo</b> que o da semana passada`} (${fp(c.l)} contra ${fp(pw.l)}).</p></div>`}
 VIEWS.radar_=VIEWS.radar;
 
 applyMode();render();

@@ -24,6 +24,15 @@ Binance não respondeu da sua rede, por isso a base é Bybit.
 - **SOPR estimado**: custo do curto prazo = VWAP de 90/120/155 dias (o que errar menos) calibrado na STH realized price; SOPR ≈ 1 + β·(preço/custo − 1), β por mínimos quadrados. Extremos = 5% mais baixos/altos de 3 anos.
 - **Nota do roteiro**: liquidez a favor (30) + gatilho RSI 15 min (25) + funding (15) + OI contra o movimento (15) + SOPR extremo (15).
 
+## v1.1 (melhorias vistas de novo no vídeo, 7:21–7:24)
+- Daytrade com 8 mapas por horizonte: 1 hora, 4 horas, 1 dia, 1 semana, 1 mês, 3 meses, 6 meses, 1 ano.
+- "Acima primeiro / abaixo primeiro" por mapa e Geral (só distância entre as zonas mais próximas).
+- Zona acima e abaixo em consenso ("nos N mapas"), com chance de tocar em 4 h e 24 h.
+- Seletor de moedas (BTC, ETH, SOL, XRP, NEAR, ONDO, UNI, ZEC, HYPE, AAVE…) e alcance ±3/5/7/15/25/50%.
+- Preço em tempo real (WebSocket da Bybit), RSI 14 ao vivo (semana, dia, 4 h, 15 min) e aviso sonoro ao entrar numa zona.
+- Livro de ofertas ao vivo (Hyperliquid + Bybit, a cada 5 s): maior parede de venda, maior apoio, "preço na parede" e pressão até ±2%.
+- Trend: vela semanal com o preço para fechar verde, virar martelo, fechar acima da semana anterior e fundo mais alto.
+
 ## Fases
 - **v1 (este arquivo)**: Radar, Liquidez (Squeeze, Daytrade, Todas Cryptos, RSI Mestre, Suportes e resistências, Ordens), SOPR (Leitura, Funding e OI), Trend.
 - **v2**: Squeeze/Daytrade de ações (brapi para B3, Finnhub para EUA), Stops (níveis de stop prováveis), alertas no navegador quando a nota passar de 70.
