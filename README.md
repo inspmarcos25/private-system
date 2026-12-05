@@ -33,6 +33,10 @@ Binance não respondeu da sua rede, por isso a base é Bybit.
 - Livro de ofertas ao vivo (Hyperliquid + Bybit, a cada 5 s): maior parede de venda, maior apoio, "preço na parede" e pressão até ±2%.
 - Trend: vela semanal com o preço para fechar verde, virar martelo, fechar acima da semana anterior e fundo mais alto.
 
+## v1.2
+- SOPR › Leitura: matriz de SOPR estimado por moeda (4h, diário, semanal, mensal) com faixas leve/alto/extremo e custo médio estimado.
+- Liquidez › Daytrade Todas Cryptos: faixa fixa "captura primeiro" das 10 moedas, um mapa por moeda (1 dia ou 1 semana), alcance auto, RSI ao vivo com régua, preços em tempo real e alerta "Tiraram o apoio / a venda" quando uma parede grande some do livro da Hyperliquid sem o preço passar por ela.
+
 ## Fases
 - **v1 (este arquivo)**: Radar, Liquidez (Squeeze, Daytrade, Todas Cryptos, RSI Mestre, Suportes e resistências, Ordens), SOPR (Leitura, Funding e OI), Trend.
 - **v2**: Squeeze/Daytrade de ações (brapi para B3, Finnhub para EUA), Stops (níveis de stop prováveis), alertas no navegador quando a nota passar de 70.
