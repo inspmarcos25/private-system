@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: mesa de operação, sóbria; IDEA: terminal de liquidez; PICTURE: mapa de liquidações;
+   COLOUR: grafite + azul de liquidez, verde apoio, vermelho venda, âmbar alerta; TYPE: Inter; LAYOUT: barra de abas, sub-abas, painéis lado a lado */
+:root{--bg:#0e0f11;--panel:#16181b;--panel2:#1d2024;--line:#2a2e33;--ink:#e8eaed;--mut:#8b9199;--blue:#2f7cf6;--blue2:#5b9bff;--blue3:#9cc3ff;--green:#22c55e;--red:#ef4444;--amber:#f5b300;--orange:#f97316;--purple:#a855f7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.essencial .full{display:none!important}
+</style>
+</head>
+<body class="completo">
+<style>
+header{position:sticky;top:0;z-index:20;background:rgba(14,15,17,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
+.brand svg{width:18px;height:18px}
+.nav{display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;flex-wrap:wrap}
+.nav button,.sub button,.seg button{background:none;border:0;padding:6px 11px;border-radius:7px;cursor:pointer;color:var(--mut);min-height:32px}
+.nav button.on,.seg button.on{background:#2c3036;color:var(--ink)}
+.nav button:hover,.sub button:hover{color:var(--ink)}
+.right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.dots{display:flex;gap:5px}.dots i{width:7px;height:7px;border-radius:50%;background:#555;display:block}
+.dots i.ok{background:var(--green)}.dots i.err{background:var(--red)}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:3px}
+select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:34px}
+.sub{display:flex;gap:4px;padding:6px 16px 8px;flex-wrap:wrap}
+.sub button.on{background:#2c3036;color:var(--ink);border-radius:999px}
+.badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--amber);color:#111;font-size:11px;font-weight:700}
+.badge.g{background:#3a3f46;color:var(--ink)}
+main{padding:14px 16px 40px;max-width:1500px;margin:0 auto}
+.status{color:var(--mut);font-size:12px;margin-bottom:10px}
+.err{color:#fca5a5}
+</style>
+<header>
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5M12 16v5"/></svg>Private System</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="right">
+      <select id="coin" aria-label="Moeda"></select>
+      <div class="dots" title="Fontes: Bybit · Hyperliquid · BGeometrics"><i id="d-by"></i><i id="d-hl"></i><i id="d-bg"></i></div>
+      <div class="seg" id="mode"><button data-m="essencial">Essencial</button><button data-m="completo" class="on">Completo</button></div>
+    </div>
+  </div>
+  <div class="sub" id="sub"></div>
+</header>
+
+<style>
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:1000px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 4px;font-size:14px;font-weight:600}
+.mut{color:var(--mut)}.sm{font-size:12px}
+.alert{background:rgba(245,179,0,.1);border:1px solid rgba(245,179,0,.35);color:#f3d58a;border-radius:8px;padding:7px 10px;font-size:12px;margin:8px 0}
+.alert b{color:#ffe08a}
+.gat{display:inline-block;background:rgba(245,179,0,.12);border:1px solid rgba(245,179,0,.35);border-radius:8px;padding:6px 10px;font-size:12px;margin:4px 0}
+.gat.on{background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.4)}
+.strip{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;margin:8px 0 2px;flex-wrap:wrap}
+.strip .a{color:var(--blue2)}.strip .v{color:var(--red)}
+.fig{position:relative;height:260px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.cum{height:70px}.fig.tall{height:300px}.fig.mid{height:200px}
+.tip{position:fixed;z-index:50;pointer-events:none;background:#1f2226;border:1px solid #3a3f46;border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.5;max-width:300px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none}
+.tip b{color:#fff}
+.zones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.zone{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.zone .h{display:flex;justify-content:space-between;font-size:12px}
+.zone .rng{font-size:18px;font-weight:600;margin-top:2px;white-space:nowrap}
+.zone .rsi{font-size:11.5px;margin-top:6px;color:var(--mut)}
+.zone .rsi b{color:var(--amber)}
+.pill{font-size:11px;border-radius:999px;padding:1px 8px;background:#2c3036;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media(max-width:800px){.kpis{grid-template-columns:minmax(0,1fr)}}
+.kpi .lbl{font-size:12px;color:var(--mut)}.kpi .val{font-size:30px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.kpi .note{font-size:11.5px;color:var(--mut)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mut);margin:6px 0}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.legend i.dot{width:8px;height:8px;border-radius:50%}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mut);font-weight:500;font-size:11.5px}
+th:first-child,td:first-child{text-align:left}
+td.l{text-align:left;white-space:normal}
+.scroll{overflow-x:auto}
+.up{color:var(--green)}.dn{color:var(--red)}.am{color:var(--amber)}
+.btn{background:#2c3036;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;min-height:34px}
+.btn:hover{background:#353a41}
+.sec{margin-top:14px}
+.rsi-c{font-weight:600}
+</style>
+<main id="main"><div class="status">Carregando…</div></main>
+<div class="tip" id="tip"></div>
+
+<script>
+{
+/* ---------- utilidades ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(v,d=0)=>Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fp=p=>nf(p,p<1?5:p<20?3:p<1000?2:0);
+const usd=v=>{v=Math.abs(v);return v>=1e9?'US$ '+nf(v/1e9,2)+' bi':v>=1e6?'US$ '+nf(v/1e6,1)+' mi':'US$ '+nf(v/1e3,0)+' mil'};
+const pct=(v,d=1)=>(v>0?'+':'')+nf(v*100,d)+'%';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const COINS=['BTC','ETH','SOL','XRP','BNB','DOGE','HYPE','SUI'];
+const BY='https://api.bybit.com/v5/market/';
+const HL='https://api.hyperliquid.xyz/info';
+const BG='https://bitcoin-data.com/v1/';
+const dot=(id,ok)=>{const e=$('#'+id);if(e)e.className=ok?'ok':'err'};
+
+/* ---------- camada de dados ---------- */
+const memo=new Map();
+function cached(key,ttl,fn){const m=memo.get(key);if(m&&Date.now()-m.t<ttl)return m.p;const p=fn().catch(e=>{memo.delete(key);throw e});memo.set(key,{t:Date.now(),p});return p}
+async function getJ(url,opt){const r=await fetch(url,opt);if(!r.ok)throw new Error('HTTP '+r.status+' em '+url.split('?')[0]);return r.json()}
+let active=0;const queue=[];const gate=()=>active<6?(active++,Promise.resolve()):new Promise(r=>queue.push(r));const release=()=>{const n=queue.shift();n?n():active--};
+async function by(path){for(let a=0;;a++){await gate();try{const d=await getJ(BY+path);if(d.retCode!==0)throw new Error(d.retMsg);dot('d-by',1);return d.result}catch(e){if(a>=3){dot('d-by',0);throw e}await sleep(600*(a+1))}finally{release()}}}
+async function hl(body){try{const d=await getJ(HL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});dot('d-hl',1);return d}catch(e){dot('d-hl',0);throw e}}
+function klines(sym,iv,count){return cached(`k${sym}${iv}${count}`,60e3,async()=>{let out=[],end=Date.now();while(out.length<count){const lim=Math.min(1000,count-out.length);const r=await by(`kline?category=linear&symbol=${sym}&interval=${iv}&limit=${lim}&end=${end}`);const L=r.list;if(!L.length)break;out=out.concat(L);end=+L[L.length-1][0]-1;if(L.length<lim)break}
+  return out.reverse().map(a=>({t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4],v:+a[5],q:+a[6]}))})}
+function openInterest(sym,iv,count){return cached(`oi${sym}${iv}${count}`,60e3,async()=>{let out=[],cur='';while(out.length<count){const r=await by(`open-interest?category=linear&symbol=${sym}&intervalTime=${iv}&limit=200${cur?'&cursor='+encodeURIComponent(cur):''}`);out=out.concat(r.list);cur=r.nextPageCursor;if(!cur||!r.list.length)break}
+  return out.map(x=>({t:+x.timestamp,oi:+x.openInterest})).sort((a,b)=>a.t-b.t)})}
+const ticker=sym=>cached('t'+sym,15e3,async()=>(await by(`tickers?category=linear&symbol=${sym}`)).list[0]);
+const allTickers=()=>cached('tall',30e3,async()=>(await by('tickers?category=linear')).list);
+const fundingHist=sym=>cached('f'+sym,300e3,async()=>(await by(`funding/history?category=linear&symbol=${sym}&limit=200`)).list.map(x=>({t:+x.fundingRateTimestamp,f:+x.fundingRate})).reverse());
+const lsRatio=sym=>cached('ls'+sym,300e3,async()=>(await by(`account-ratio?category=linear&symbol=${sym}&period=1h&limit=72`)).list.map(x=>({t:+x.timestamp,b:+x.buyRatio})).reverse());
+const bookBy=sym=>cached('ob'+sym,10e3,()=>by(`orderbook?category=linear&symbol=${sym}&limit=500`));
+const hlCtx=()=>cached('hlctx',30e3,()=>hl({type:'metaAndAssetCtxs'}));
+const hlBook=coin=>cached('hlb'+coin,10e3,()=>hl({type:'l2Book',coin,nSigFigs:3}));
+/* BGeometrics: plano grátis tem limite de chamadas por hora, então guardo 6 h no navegador */
+async function bg(path){const key='ps-bg-'+path;let c=null;try{c=JSON.parse(localStorage.getItem(key))}catch(e){}
+  if(c&&Date.now()-c.t<6*3600e3){dot('d-bg',1);return c.d}
+  try{const d=await getJ(BG+path);try{localStorage.setItem(key,JSON.stringify({t:Date.now(),d}))}catch(e){}dot('d-bg',1);return d}
+  catch(e){if(c){dot('d-bg',1);return c.d}dot('d-bg',0);throw e}}
+
+/* ---------- indicadores ---------- */
+function rsiArr(cl,p=14){const out=new Array(cl.length).fill(null);if(cl.length<p+1)return out;let g=0,l=0;for(let i=1;i<=p;i++){const d=cl[i]-cl[i-1];d>0?g+=d:l-=d}g/=p;l/=p;out[p]=l?100-100/(1+g/l):100;
+  for(let i=p+1;i<cl.length;i++){const d=cl[i]-cl[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;out[i]=l?100-100/(1+g/l):100}return out}
+const rsiLast=cl=>rsiArr(cl).at(-1);
+const rsiAt=(kl,price)=>rsiLast(kl.map(x=>x.c).slice(0,-1).concat(price));
+function ema(cl,n){const k=2/(n+1);let e=cl[0];const o=[e];for(let i=1;i<cl.length;i++){e=cl[i]*k+e*(1-k);o.push(e)}return o}
+function erf(x){const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))}
+const Phi=x=>.5*(1+erf(x/Math.SQRT2));
+function sigmaH(kl,minutes){const r=[];for(let i=1;i<kl.length;i++)r.push(Math.log(kl[i].c/kl[i-1].c));const m=r.reduce((a,b)=>a+b,0)/r.length;const s=Math.sqrt(r.reduce((a,b)=>a+(b-m)**2,0)/(r.length-1));return s*Math.sqrt(60/minutes)}
+/* chance de TOCAR o nível dentro de h horas (princípio da reflexão, passeio aleatório sem tendência) */
+const pTouch=(price,level,sh,h)=>Math.min(1,2*(1-Phi(Math.abs(Math.log(level/price))/(sh*Math.sqrt(h)))));
+const HORIZ=[['1 h',1],['4 h',4],['24 h',24],['1 sem',168],['1 mês',720]];
+const pFmt=p=>p<.01?'<1%':p>.99?'>99%':'~'+Math.round(p*100)+'%';
+function niceStep(x){const p=10**Math.floor(Math.log10(x)),m=x/p;return(m<1.5?1:m<3.5?2.5:m<7.5?5:10)*p}
+
+/* ---------- modelo de mapa de liquidações ----------
+   Cada vela em que o OI sobe abre posições novas (ΔOI × preço). Divido entre long/short pelo corpo da vela,
+   espalho em 5 alavancagens e calculo o preço de liquidação de cada uma. A posição some se o preço já passou
+   pelo nível depois que ela nasceu, e encolhe quando o OI cai (fechamentos). Sobra o que ainda está "liquidável". */
+const TIERS=[{L:5,w:.2,g:0},{L:10,w:.3,g:0},{L:25,w:.2,g:1},{L:50,w:.15,g:1},{L:100,w:.15,g:2}];
+const TIERN=['baixa alavancagem (≤10x)','média (25–50x)','alta (≥100x)'];
+function liqModel(kl,oi,price){const n=kl.length,O=new Float64Array(n);let k=0;
+  for(let i=0;i<n;i++){while(k+1<oi.length&&oi[k+1].t<=kl[i].t)k++;const a=oi[k],b=oi[k+1];O[i]=b&&kl[i].t>=a.t?a.oi+(b.oi-a.oi)*(kl[i].t-a.t)/(b.t-a.t):a.oi}
+  const smin=new Float64Array(n+1),smax=new Float64Array(n+1),S=new Float64Array(n+1);smin[n]=Infinity;smax[n]=-Infinity;S[n]=1;
+  for(let i=n-1;i>=0;i--){smin[i]=Math.min(smin[i+1],kl[i].l);smax[i]=Math.max(smax[i+1],kl[i].h);const d=i+1<n?O[i+1]-O[i]:0;S[i]=S[i+1]*(1-(d<0&&O[i]>0?Math.min(.9,-d/O[i]):0))}
+  const step=niceStep(price*.004),lo=price*.6,hi=price*1.55,nb=Math.ceil((hi-lo)/step),b0=Math.floor(lo/step);
+  const bins=Array.from({length:nb},(_,j)=>({lo:(b0+j)*step,hi:(b0+j+1)*step,L:[0,0,0],S:[0,0,0]}));
+  const mm=.004;
+  for(let i=1;i<n;i++){const d=O[i]-O[i-1];if(d<=0)continue;const c=kl[i],tp=(c.h+c.l+c.c)/3,rng=c.h-c.l||1,ls=clamp(.5+.25*(c.c-c.o)/rng,.25,.75),not=d*tp*S[i];
+    for(const t of TIERS){const ll=tp*(1-1/t.L+mm),sl=tp*(1+1/t.L-mm);
+      if(smin[i+1]>ll){const j=Math.floor(ll/step)-b0;if(j>=0&&j<nb)bins[j].L[t.g]+=not*ls*t.w}
+      if(smax[i+1]<sl){const j=Math.floor(sl/step)-b0;if(j>=0&&j<nb)bins[j].S[t.g]+=not*(1-ls)*t.w}}}
+  for(const b of bins){b.l=b.L[0]+b.L[1]+b.L[2];b.s=b.S[0]+b.S[1]+b.S[2];b.tot=b.l+b.s}
+  return{bins,step}}
+
+function analyze(model,price,sh,kl15){const{bins}=model;const up=bins.filter(b=>b.lo>=price),dn=bins.filter(b=>b.hi<=price).reverse();
+  let a=0;for(const b of up){a+=b.s;b.cum=a}a=0;for(const b of dn){a+=b.l;b.cum=a}
+  const near=(arr,f,w)=>arr.filter(b=>Math.abs(b.lo/price-1)<=w).reduce((s,b)=>s+b[f],0);
+  const r5={s:near(up,'s',.05),l:near(dn,'l',.05)},r10={s:near(up,'s',.1),l:near(dn,'l',.1)};
+  const zone=(arr,f)=>{const w=arr.filter(b=>Math.abs(b.lo/price-1)<=.1);if(!w.length)return null;const mx=Math.max(...w.map(b=>b[f]));if(!mx)return null;
+    const i=w.findIndex(b=>b[f]>=mx*.35);if(i<0)return null;let j=i;while(j+1<w.length&&w[j+1][f]>=mx*.2&&j-i<3)j++;const z=w.slice(i,j+1);
+    return{lo:Math.min(...z.map(b=>b.lo)),hi:Math.max(...z.map(b=>b.hi)),usd:z.reduce((s,b)=>s+b[f],0)}};
+  const apoio=zone(dn,'l'),venda=zone(up,'s');
+  const all=bins.filter(b=>b.tot>0).map(b=>b.tot).sort((x,y)=>x-y);const med=all[Math.floor(all.length*.5)]||0,p75=all[Math.floor(all.length*.75)]||0;
+  const vac=(arr)=>{let best=null,run=[];for(const b of arr){if(Math.abs(b.lo/price-1)>.15)break;if(b.tot<med*.15)run.push(b);else{if(run.length>=3&&!best)best=run.slice();run=[]}}if(!best&&run.length>=3)best=run;
+    return best?{lo:Math.min(...best.map(b=>b.lo)),hi:Math.max(...best.map(b=>b.hi))}:null};
+  const casc=(arr,f)=>{const st=arr.findIndex(b=>Math.abs(b.lo/price-1)<=.04&&b[f]>=p75);if(st<0)return null;let j=st,gap=0;while(j+1<arr.length){if(arr[j+1][f]>=p75*.6){j++;gap=0}else if(gap<1&&arr[j+2]&&arr[j+2][f]>=p75*.6){j+=2}else break}
+    const z=arr.slice(st,j+1);if(z.length<3)return null;const lo=Math.min(...z.map(b=>b.lo)),hi=Math.max(...z.map(b=>b.hi));return{from:f==='s'?lo:hi,to:f==='s'?hi:lo,usd:z.reduce((s,b)=>s+b[f],0),w:(hi-lo)/price}};
+  return{up,dn,r5,r10,apoio,venda,vacDn:vac(dn),vacUp:vac(up),cUp:casc(up,'s'),cDn:casc(dn,'l')}}
+
+/* gatilho de 15 min e nota do roteiro (0–100) */
+function trigger(kl15,an,fund,oiH,sopr7){const r=rsiArr(kl15.map(x=>x.c)),now=r.at(-1),last=r.slice(-9,-1);const mn=Math.min(...last),mx=Math.max(...last);
+  let ev=null;if(mn<20&&now>24){const k=8-last.lastIndexOf(mn);ev={t:'falso movimento de baixa',txt:`O RSI foi a ${nf(mn,1)} e voltou acima de 24 há ${k} velas.`}}
+  else if(mx>80&&now<76){const k=8-last.lastIndexOf(mx);ev={t:'falso movimento de alta',txt:`O RSI foi a ${nf(mx,1)} e voltou abaixo de 76 há ${k} velas.`}}
+  const dir=an.r10.s>=an.r10.l?'compra':'venda';const ratio=Math.max(an.r10.s,an.r10.l)/Math.max(1,Math.min(an.r10.s,an.r10.l));
+  const parts=[];const liqP=Math.round(clamp(30*Math.log(ratio)/Math.log(6),0,30));parts.push(['Liquidez desequilibrada a favor',liqP,30]);
+  let rP=0;if(dir==='compra'){rP=ev&&ev.t.includes('baixa')?25:now<35?10:0}else{rP=ev&&ev.t.includes('alta')?25:now>65?10:0}parts.push(['Gatilho de 15 min (RSI)',rP,25]);
+  let fP=0;if(dir==='compra')fP=fund<0?15:fund<.0001?7:0;else fP=fund>.0002?15:fund>.0001?7:0;parts.push(['Funding a favor',fP,15]);
+  const oiCh=oiH.length>4?oiH.at(-1).oi/oiH.at(-5).oi-1:0,pxCh=kl15.at(-1).c/kl15.at(-17).c-1;let oP=0;if(dir==='compra'&&oiCh>0&&pxCh<0)oP=15;else if(dir==='venda'&&oiCh>0&&pxCh>0)oP=15;else if(oiCh>0)oP=5;parts.push(['OI subindo contra o movimento (combustível)',oP,15]);
+  let sP=0;if(sopr7){if(dir==='compra'&&sopr7.ext==='prej')sP=15;if(dir==='venda'&&sopr7.ext==='lucro')sP=15}parts.push(['SOPR em extremo',sP,15]);
+  const score=parts.reduce((s,p)=>s+p[1],0);return{ev,dir,score,parts,ratio,missing15:rP===0,rsi15:now}}
+
+/* ---------- gráficos SVG ---------- */
+const tip=$('#tip');
+function showTip(e,html){tip.innerHTML=html;tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=innerHeight-h-8;tip.style.left=x+'px';tip.style.top=Math.max(8,y)+'px'}
+const hideTip=()=>tip.style.display='none';
+const observers=[];
+function mount(el,draw){draw();const ro=new ResizeObserver(()=>draw());ro.observe(el);observers.push(ro)}
+function unmountAll(){while(observers.length)observers.pop().disconnect()}
+
+function drawLiq(svg,cum,P){const{bins,price,an,sh,hz}=P;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const x=v=>(v-bins[0].lo)/(bins.at(-1).hi-bins[0].lo)*W;
+  if(!cum){const mx=Math.max(...bins.map(b=>b.tot))||1,y=v=>(H-18)*(1-v/mx);const bw=Math.max(1,x(bins[0].hi)-x(bins[0].lo)-1);
+    const cols=['#1d4ed8','#3b82f6','#f59e0b'];let s='';
+    const zr=(z,c)=>z?`<rect x="${x(z.lo)}" y="0" width="${Math.max(2,x(z.hi)-x(z.lo))}" height="${H-18}" fill="${c}" opacity=".16"/><line x1="${x(z.lo)}" x2="${x(z.lo)}" y1="0" y2="${H-18}" stroke="${c}" stroke-dasharray="3 3"/><line x1="${x(z.hi)}" x2="${x(z.hi)}" y1="0" y2="${H-18}" stroke="${c}" stroke-dasharray="3 3"/>`:'';
+    s+=zr(an.apoio,'#22c55e')+zr(an.venda,'#ef4444');
+    if(an.vacDn)s+=`<rect x="${x(an.vacDn.lo)}" y="0" width="${x(an.vacDn.hi)-x(an.vacDn.lo)}" height="${H-18}" fill="url(#hatch)" opacity=".5"/>`;
+    for(const b of bins){if(!b.tot)continue;let acc=0;const arr=b.lo>=price?b.S:b.L;for(let g=0;g<3;g++){if(!arr[g])continue;const h=(H-18)*arr[g]/mx;s+=`<rect x="${x(b.lo)}" y="${y(acc)-h}" width="${bw}" height="${h}" fill="${cols[g]}"/>`;acc+=arr[g]}}
+    s+=`<line x1="${x(price)}" x2="${x(price)}" y1="0" y2="${H-18}" stroke="#fff" stroke-width="1.2"/>`;
+    if(an.vacDn&&W>520)s+=`<text x="${x(an.vacDn.hi)-4}" y="${H*.42}" fill="#f5b300" font-size="10.5" text-anchor="end">⚠ vácuo ${fp(an.vacDn.lo)}–${fp(an.vacDn.hi)}</text>`;
+    const tk=niceStep((bins.at(-1).hi-bins[0].lo)/(W<520?4:7));for(let v=Math.ceil(bins[0].lo/tk)*tk;v<bins.at(-1).hi;v+=tk)s+=`<text x="${x(v)}" y="${H-4}" fill="#8b9199" font-size="10.5" text-anchor="middle">${fp(v)}</text>`;
+    svg.innerHTML=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#f5b300" stroke-width="1"/></pattern></defs>`+s;
+    svg.onmousemove=e=>{const r=svg.getBoundingClientRect(),v=bins[0].lo+(e.clientX-r.left)/W*(bins.at(-1).hi-bins[0].lo);const b=bins.find(b=>v>=b.lo&&v<b.hi);if(!b||!b.tot)return hideTip();
+      const side=b.lo>=price,arr=side?b.S:b.L,mid=(b.lo+b.hi)/2;
+      showTip(e,`<b>${fp(b.lo)}–${fp(b.hi)}</b> · ${pct(mid/price-1)} do preço<br><b>${usd(side?b.s:b.l)} (est.)</b> liquidáveis aqui (${side?'shorts':'longs'})<br>`+
+        arr.map((a,g)=>`${TIERN[g]}: ${usd(a)}`).join('<br>')+`<br>acumulado do preço até aqui (${side?'shorts':'longs'}): <b>${usd(b.cum||0)}</b><br>chance de o preço chegar aqui: `+HORIZ.map(([l,h])=>`${l} ${pFmt(pTouch(price,mid,sh,h))}`).join(' · '))};
+    svg.onmouseleave=hideTip}
+  else{const all=[...an.up,...an.dn],mx=Math.max(...all.map(b=>b.cum||0))||1,y=v=>H-4-(H-14)*v/mx;
+    const pu=an.up.map(b=>`${x(b.hi)},${y(b.cum)}`).join(' '),pd=an.dn.map(b=>`${x(b.lo)},${y(b.cum)}`).join(' ');
+    svg.innerHTML=`<polyline points="${x(price)},${y(0)} ${pu}" fill="none" stroke="#22c55e" stroke-width="1.6"/><polyline points="${x(price)},${y(0)} ${pd}" fill="none" stroke="#ef4444" stroke-width="1.6"/><line x1="${x(price)}" x2="${x(price)}" y1="0" y2="${H}" stroke="#666" stroke-dasharray="3 3"/>`}}
+
+function drawLines(svg,P){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const{series,dots=[],xs,fmtX,fmtY,yMin,yMax,bars}=P;
+  const pad={l:52,r:8,t:8,b:20};const X0=xs[0],X1=xs.at(-1);const x=t=>pad.l+(t-X0)/(X1-X0||1)*(W-pad.l-pad.r);
+  let lo=yMin??Infinity,hi=yMax??-Infinity;if(yMin==null||yMax==null)for(const s of series)for(const p of s.pts)if(p[1]!=null){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}
+  if(bars)for(const b of bars){lo=Math.min(lo,b[1],bars.base??lo);hi=Math.max(hi,b[1])}
+  const m=(hi-lo)*.06||1;lo-=m;hi+=m;const y=v=>pad.t+(hi-v)/(hi-lo)*(H-pad.t-pad.b);let s='';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="#23272c"/><text x="${pad.l-6}" y="${y(v)+3.5}" fill="#8b9199" font-size="10.5" text-anchor="end">${fmtY(v)}</text>`}
+  const nt=W<520?3:6;for(let i=0;i<=nt;i++){const t=X0+(X1-X0)*i/nt;s+=`<text x="${x(t)}" y="${H-5}" fill="#8b9199" font-size="10.5" text-anchor="${i===0?'start':i===nt?'end':'middle'}">${fmtX(t)}</text>`}
+  if(bars){const bw=Math.max(1,(W-pad.l-pad.r)/bars.length-.5),base=bars.base;for(const b of bars){const yb=y(base),yv=y(b[1]);s+=`<rect x="${x(b[0])-bw/2}" y="${Math.min(yb,yv)}" width="${bw}" height="${Math.max(1,Math.abs(yv-yb))}" fill="${b[2]}" opacity="${b[3]??1}"/>`}
+    if(bars.refs)for(const r of bars.refs)s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(r[0])}" y2="${y(r[0])}" stroke="${r[1]}" stroke-dasharray="4 3"/>`}
+  for(const se of series){let d='',pen=false;for(const p of se.pts){if(p[1]==null){pen=false;continue}d+=(pen?'L':'M')+x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1);pen=true}s+=`<path d="${d}" fill="none" stroke="${se.c}" stroke-width="${se.w||1.4}" ${se.dash?'stroke-dasharray="4 3"':''}/>`}
+  for(const d of dots)s+=`<circle cx="${x(d[0])}" cy="${y(d[1])}" r="3.4" fill="${d[2]}" stroke="#0e0f11"/>`;
+  svg.innerHTML=s;
+  if(P.hover){svg.onmousemove=e=>{const r=svg.getBoundingClientRect(),t=X0+(e.clientX-r.left-pad.l)/(W-pad.l-pad.r)*(X1-X0);const h=P.hover(t);h?showTip(e,h):hideTip()};svg.onmouseleave=hideTip}}
+
+const dfmt=t=>new Date(t).toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}).replace('.','').replace(' de ','/');
+const dfmtD=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+
+/* ---------- SOPR (BGeometrics real + estimativa nos dias sem dado) ---------- */
+async function soprData(){
+  const [sopr,rp,kD]=await Promise.all([bg('sth-sopr'),bg('sth-realized-price'),klines('BTCUSDT','D',1000)]);
+  const day=t=>new Date(t).toISOString().slice(0,10);
+  const real=new Map(sopr.map(x=>[x.d,+x.sthSopr])),realP=new Map(rp.map(x=>[x.d,+x.sthRealizedPrice]));
+  /* custo médio estimado do curto prazo = VWAP dos últimos N dias × fator calibrado na STH realized price */
+  const vw=N=>kD.map((k,i)=>{if(i<N)return null;let q=0,v=0;for(let j=i-N+1;j<=i;j++){q+=kD[j].q;v+=kD[j].v}return v?q/v:null});
+  let best=null;for(const N of [90,120,155]){const V=vw(N);const pairs=kD.map((k,i)=>[V[i],realP.get(day(k.t))]).filter(p=>p[0]&&p[1]);if(pairs.length<30)continue;
+    const f=pairs.slice(-60).reduce((s,p)=>s+p[1]/p[0],0)/Math.min(60,pairs.length);const err=pairs.reduce((s,p)=>s+Math.abs(p[0]*f/p[1]-1),0)/pairs.length;if(!best||err<best.err)best={N,f,err,V}}
+  const cost=best.V.map(v=>v?v*best.f:null);
+  /* SOPR estimado = 1 + β·(preço/custo − 1), β ajustado por mínimos quadrados no histórico real */
+  let sxy=0,sxx=0,errS=0,nS=0;kD.forEach((k,i)=>{const r=real.get(day(k.t));if(r!=null&&cost[i]){const xv=k.c/cost[i]-1;sxy+=xv*(r-1);sxx+=xv*xv}});const beta=sxx?sxy/sxx:.05;
+  kD.forEach((k,i)=>{const r=real.get(day(k.t));if(r!=null&&cost[i]){errS+=Math.abs(1+beta*(k.c/cost[i]-1)-r);nS++}});
+  const rows=kD.map((k,i)=>{const d=day(k.t),r=real.get(d);const est=cost[i]?1+beta*(k.c/cost[i]-1):null;return{t:k.t,d,c:k.c,cost:cost[i],realP:realP.get(d)??null,sopr:r??est,isEst:r==null}}).filter(r=>r.sopr!=null);
+  for(let i=0;i<rows.length;i++){const w=rows.slice(Math.max(0,i-6),i+1);rows[i].s7=w.reduce((s,r)=>s+r.sopr,0)/w.length}
+  const hist=sopr.map(x=>+x.sthSopr).slice(-1095);const sorted=[...hist].sort((a,b)=>a-b);const q=p=>sorted[Math.floor(p*(sorted.length-1))];
+  const s7h=rows.slice(-1095).map(r=>r.s7).sort((a,b)=>a-b),q7=p=>s7h[Math.floor(p*(s7h.length-1))];
+  const p5=q7(.05),p95=q7(.95),d5=q(.05),d95=q(.95);
+  let prevE=null;for(const r of rows){r.ext=r.s7<=p5?'prej':r.s7>=p95?'lucro':null;r.key=r.ext&&r.ext!==prevE?r.ext:null;prevE=r.ext}
+  const last=rows.at(-1),lastReal=sopr.at(-1).d;
+  return{rows,last,lastReal,beta,N:best.N,costErr:best.err,soprErr:nS?errS/nS:0,p5,p95,d5,d95,pxLoss:last.cost*(1+(d5-1)/beta),pxGain:last.cost*(1+(d95-1)/beta)}}
+let soprCache=null;const getSopr=()=>soprCache||(soprCache=soprData().catch(e=>{soprCache=null;throw e}));
+
+/* ---------- estado e navegação ---------- */
+const TABS={radar:['Radar',[['radar','Radar']]],liq:['Liquidez',[['squeeze','Squeeze'],['daytrade','Daytrade'],['todas','Daytrade Todas Cryptos'],['rsi','RSI Mestre'],['sr','Suportes e resistências'],['ordens','Ordens']]],sopr:['SOPR',[['leitura','Leitura'],['funding','Funding e OI']]],trend:['Trend',[['trend','Trend']]]};
+const ICON={radar:'◎',liq:'≋',sopr:'∿',trend:'↗'};
+let st={tab:'liq',sub:'daytrade',coin:'BTC',mode:'completo'};
+try{Object.assign(st,JSON.parse(localStorage.getItem('ps-state'))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem('ps-state',JSON.stringify(st))}catch(e){}};
+$('#coin').innerHTML=COINS.map(c=>`<option ${c===st.coin?'selected':''}>${c}</option>`).join('');
+$('#coin').onchange=e=>{st.coin=e.target.value;save();render()};
+for(const b of document.querySelectorAll('#mode button'))b.onclick=()=>{st.mode=b.dataset.m;save();applyMode()};
+function applyMode(){document.body.className=st.mode;for(const b of document.querySelectorAll('#mode button'))b.classList.toggle('on',b.dataset.m===st.mode)}
+const badges={};
+function navs(){$('#nav').innerHTML=Object.entries(TABS).map(([k,[n]])=>`<button data-t="${k}" class="${k===st.tab?'on':''}">${ICON[k]} ${n}${badges[k]?`<span class="badge">${badges[k]}</span>`:''}</button>`).join('');
+  $('#sub').innerHTML=TABS[st.tab][1].map(([k,n])=>`<button data-s="${k}" class="${k===st.sub?'on':''}">${n}${badges[k]?`<span class="badge ${k==='ordens'?'g':''}">${badges[k]}</span>`:''}</button>`).join('');
+  for(const b of document.querySelectorAll('#nav button'))b.onclick=()=>{st.tab=b.dataset.t;st.sub=TABS[st.tab][1][0][0];if(st.tab==='liq')st.sub='daytrade';save();render()};
+  for(const b of document.querySelectorAll('#sub button'))b.onclick=()=>{st.sub=b.dataset.s;save();render()}}
+let token=0;
+async function render(soft){const my=++token;navs();hideTip();const M=$('#main');if(!soft){unmountAll();M.innerHTML='<div class="status">Carregando dados…</div>'}
+  const y=scrollY;
+  try{const fn=VIEWS[st.sub]||VIEWS.daytrade;await fn({set innerHTML(h){if(my!==token)return;if(soft)unmountAll();M.innerHTML=h;if(soft)scrollTo(0,y)},querySelectorAll:s=>M.querySelectorAll(s)},()=>my===token)}catch(e){const blocked=/failed to fetch|networkerror|load failed/i.test(e.message);
+    if(my===token)M.innerHTML=blocked?`<div class="card" style="max-width:640px"><h3>Sem acesso aos dados de mercado</h3><p>Esta janela bloqueou as chamadas para Bybit, Hyperliquid e BGeometrics. Isso acontece na pré-visualização de arquivos do Claude, que não deixa a página acessar a internet.</p><p><b>Como resolver:</b> baixe o <b>index.html</b> e abra direto no Chrome (duplo clique no arquivo), ou use o endereço do site publicado.</p><p class="mut sm">Se já estiver no Chrome, confira a internet ou se algum bloqueador de anúncios está barrando api.bybit.com.</p><button class="btn" id="retry">Tentar de novo</button></div>`:`<div class="status err">Falhou: ${esc(e.message)}. Confira a conexão e tente de novo.</div><button class="btn" id="retry">Tentar de novo</button>`;const r=$('#retry');if(r)r.onclick=render;console.error(e)}}
+
+/* ---------- carga da liquidez ---------- */
+async function liqData(coin){const sym=coin+'USDT';
+  const [k15,oi1,k1h,oi4,k4h,kD,kW,tk,sop]=await Promise.all([klines(sym,'15',2880),openInterest(sym,'1h',720),klines(sym,'60',2160),openInterest(sym,'4h',540),klines(sym,'240',300),klines(sym,'D',300),klines(sym,'W',120),ticker(sym),coin==='BTC'?getSopr().catch(()=>null):null]);
+  const price=+tk.lastPrice,sh=sigmaH(k1h.slice(-720),60);
+  const short=liqModel(k15,oi1,price),long=liqModel(k1h,oi4,price);
+  const aS=analyze(short,price,sh),aL=analyze(long,price,sh);
+  const s7=sop?{ext:sop.last.ext}:null;const trg=trigger(k15,aS,+tk.fundingRate,oi1,s7);
+  return{coin,price,sh,tk,k15,k1h,k4h,kD,kW,oi1,short,long,aS,aL,trg,sop}}
+const prevZones={};
+function zoneStatus(key,z,price){if(!z)return'—';const p=prevZones[key];prevZones[key]=z.usd;const d=Math.min(Math.abs(price/z.lo-1),Math.abs(price/z.hi-1));
+  if(price>=z.lo&&price<=z.hi||d<.005)return'preço a '+nf(d*100,2)+'%';if(p==null)return'medindo';return z.usd>=p*.97?'firme':'enfraquecendo'}
+function rsiLine(D,lvl){const r=[['SEMANA',D.kW],['DIA',D.kD],['4 H',D.k4h],['15 MIN',D.k15]].map(([n,k])=>{const v=rsiAt(k,lvl);return`${n} <b class="rsi-c" style="color:${v<30?'#f5b300':v>70?'#ef4444':'#e8eaed'}">${nf(v,1)}</b>`});
+  const d=rsiAt(D.kD,lvl);return r.join(' · ')+` <span class="mut">${d<30?'sobrevenda':d>70?'sobrecompra':''}</span>`}
+function liqPanel(D,an,model,id,title,hz){const z=(k,zz,lbl,c)=>`<div class="zone"><div class="h"><span style="color:${c}">▬ ${lbl}</span><span class="pill">${esc(zoneStatus(D.coin+id+k,zz,D.price))}</span></div>${zz?`<div class="rng">${fp(zz.lo)}–${fp(zz.hi)}</div><div class="mut sm">${usd(zz.usd)} · chance de tocar em ${hz[0]}: ${pFmt(pTouch(D.price,(zz.lo+zz.hi)/2,D.sh,hz[1]))}</div><div class="rsi">RSI se o preço for a ${fp(lbl==='Apoio'?zz.hi:zz.lo)}:<br>${rsiLine(D,lbl==='Apoio'?zz.hi:zz.lo)}</div>`:'<div class="mut sm">sem zona relevante em ±10%</div>'}</div>`;
+  const t=D.trg,ch=pct(+D.tk.price24hPcnt,2);
+  return`<div class="card"><h3>${esc(title)}</h3>
+  ${t.ev?`<div class="alert">↻ <b>15 min: ${esc(t.ev.t)}.</b> ${esc(t.ev.txt)} Sozinho não prevê direção.</div>`:''}
+  <div class="gat ${t.score>=70?'on':''}">${t.score>=70?'● GATILHO ATIVO':t.score>=50?'… AGUARDAR GATILHO':'○ SEM SETUP'} · ${t.dir}${t.missing15&&t.score>=50?' · falta o gatilho de 15 min':''} <b>${t.score}</b>/100<br><span class="mut">nota do seu roteiro</span></div>
+  <div class="mut sm full">${id==='s'?'últimos 30 dias em velas de 15 min':'últimos 90 dias em velas de 1 h · acumula posições antigas (o modelo só tira as liquidadas e o que o OI mostra que fechou)'}</div>
+  <div class="strip"><span class="a">apoio ${an.apoio?fp(an.apoio.lo)+'–'+fp(an.apoio.hi)+' · '+usd(an.apoio.usd):'—'}</span><span>agora <b>${fp(D.price)}</b> <span class="${+D.tk.price24hPcnt>=0?'up':'dn'}">${ch}</span></span><span class="v">venda ${an.venda?fp(an.venda.lo)+'–'+fp(an.venda.hi)+' · '+usd(an.venda.usd):'—'}</span></div>
+  ${an.cUp?`<div class="sm am">⚡ possível cascata acima: se liquidar ${fp(an.cUp.from)} → até ${fp(an.cUp.to)} (${usd(an.cUp.usd)} numa faixa de ${nf(an.cUp.w*100,1)}% do preço)</div>`:''}
+  ${an.cDn?`<div class="sm am">⚡ possível cascata abaixo: se liquidar ${fp(an.cDn.from)} → até ${fp(an.cDn.to)} (${usd(an.cDn.usd)} numa faixa de ${nf(an.cDn.w*100,1)}%)</div>`:''}
+  ${an.vacDn?`<div class="sm am">⚠ vácuo ${fp(an.vacDn.lo)}–${fp(an.vacDn.hi)}: abaixo de ${fp(an.vacDn.hi)} pode passar reto</div>`:''}
+  <div class="fig"><svg id="h${id}"></svg></div>
+  <div class="strip"><span class="dn">▼ longs ${usd(an.dn.at(-1)?.cum||0)} (est.)</span><span class="up">shorts ${usd(an.up.at(-1)?.cum||0)} (est.) ▲</span></div>
+  <div class="fig cum"><svg id="c${id}"></svg></div>
+  <div class="zones">${z('a',an.apoio,'Apoio','#5b9bff')}${z('v',an.venda,'Venda','#ef4444')}</div></div>`}
+
+const VIEWS={};
+VIEWS.daytrade=async(M,ok)=>{const D=await liqData(st.coin);if(!ok())return;
+  const t=D.trg;badges.squeeze=D.aS.r10.s/Math.max(1,D.aS.r10.l)>=3||D.aS.r10.l/Math.max(1,D.aS.r10.s)>=3?1:0;badges.liq=badges.squeeze;navs();
+  M.innerHTML=`<div class="grid2">${liqPanel(D,D.aS,D.short,'s','Janela curta · 30 dias',['1 mês',720])}${liqPanel(D,D.aL,D.long,'l','Janela longa · 90 dias',['3 meses',2160])}</div>
+  <div class="card sec full"><h3>Como a nota do roteiro foi montada (${t.dir})</h3><div class="scroll"><table><tr><th>Critério</th><th>Pontos</th><th>Máx.</th></tr>${t.parts.map(p=>`<tr><td>${esc(p[0])}</td><td>${p[1]}</td><td class="mut">${p[2]}</td></tr>`).join('')}</table></div>
+  <p class="mut sm">Valores em US$ são estimativas a partir do OI e das velas da Bybit (só essa corretora). A proporção entre os dois lados é o que mais importa. Ferramenta de leitura, não recomendação de investimento.</p></div>`;
+  for(const[id,m,a]of[['s',D.short,D.aS],['l',D.long,D.aL]]){const P={bins:m.bins,price:D.price,an:a,sh:D.sh};const h=$('#h'+id),c=$('#c'+id);mount(h,()=>drawLiq(h,false,P));mount(c,()=>drawLiq(c,true,P))}};
+
+VIEWS.squeeze=async(M,ok)=>{const D=await liqData(st.coin);if(!ok())return;const a=D.aL,p=D.price;
+  const lv=[.02,.05,.1,.2,.3,.45];const sumTo=(arr,w)=>arr.filter(b=>Math.abs(b.lo/p-1)<=w).reduce((s,b)=>s+(b.lo>=p?b.s:b.l),0);
+  const r=D.aS.r10.s/Math.max(1,D.aS.r10.l);
+  M.innerHTML=`<div class="kpis"><div class="card kpi"><div class="lbl">Liquidez ±10% (shorts acima ÷ longs abaixo)</div><div class="val">${r>=1?nf(r,1)+' : 1':'1 : '+nf(1/r,1)}</div><div class="note">${r>=1?'mais combustível para cima (short squeeze)':'mais combustível para baixo (long squeeze)'}</div></div>
+  <div class="card kpi"><div class="lbl">Shorts liquidáveis até +45%</div><div class="val up">${usd(sumTo(a.up,.45))}</div><div class="note">janela de 90 dias (est.)</div></div>
+  <div class="card kpi"><div class="lbl">Longs liquidáveis até −45%</div><div class="val dn">${usd(sumTo(a.dn,.45))}</div><div class="note">janela de 90 dias (est.)</div></div></div>
+  <div class="card"><h3>Escada de liquidações · ${esc(D.coin)} a ${fp(p)}</h3><div class="scroll"><table><tr><th>Movimento</th><th>Preço alvo</th><th>Acumulado liquidado</th><th>Chance 1 sem</th><th>Chance 1 mês</th></tr>
+  ${lv.map(w=>`<tr><td class="up">+${w*100}%</td><td>${fp(p*(1+w))}</td><td>${usd(sumTo(a.up,w))}</td><td>${pFmt(pTouch(p,p*(1+w),D.sh,168))}</td><td>${pFmt(pTouch(p,p*(1+w),D.sh,720))}</td></tr>`).join('')}
+  ${lv.map(w=>`<tr><td class="dn">−${w*100}%</td><td>${fp(p*(1-w))}</td><td>${usd(sumTo(a.dn,w))}</td><td>${pFmt(pTouch(p,p*(1-w),D.sh,168))}</td><td>${pFmt(pTouch(p,p*(1-w),D.sh,720))}</td></tr>`).join('')}</table></div>
+  <p class="mut sm">"Mapa verde": a linha verde é o acumulado de shorts que seriam liquidados subindo; a vermelha, o de longs caindo.</p><div class="fig mid"><svg id="cq"></svg></div></div>`;
+  const P={bins:D.long.bins,price:p,an:a,sh:D.sh},c=$('#cq');mount(c,()=>drawLiq(c,true,P))};
+
+VIEWS.ordens=async(M,ok)=>{const sym=st.coin+'USDT';const[ob,hb,tk]=await Promise.all([bookBy(sym),hlBook(st.coin).catch(()=>null),ticker(sym)]);if(!ok())return;const p=+tk.lastPrice,step=niceStep(p*.002);
+  const agg=(rows,side)=>{const m=new Map();for(const[pp,q]of rows){const k=Math.floor(+pp/step)*step;m.set(k,(m.get(k)||0)+(+q)*(+pp))}return[...m].map(([k,v])=>({px:k,usd:v,side}))};
+  const hlRows=s=>hb?hb.levels[s].map(l=>[l.px,l.sz]):[];
+  const bids=agg([...ob.b,...hlRows(0)],'compra'),asks=agg([...ob.a,...hlRows(1)],'venda');const all=[...bids,...asks].filter(x=>Math.abs(x.px/p-1)<.03);const srt=all.map(x=>x.usd).sort((a,b)=>a-b),med=srt[Math.floor(srt.length/2)]||0;
+  const walls=all.filter(x=>x.usd>=med*2).sort((a,b)=>b.usd-a.usd).slice(0,30);badges.ordens=walls.length;navs();
+  const mx=Math.max(...walls.map(w=>w.usd),1);
+  M.innerHTML=`<div class="card"><h3>Paredes no livro de ofertas · ${esc(st.coin)} (Bybit + Hyperliquid)</h3><p class="mut sm">Faixas de ${fp(step)} com pelo menos 2× a mediana do livro, até 3% do preço. Ordens podem ser canceladas a qualquer momento.</p>
+  <div class="scroll"><table><tr><th>Preço</th><th>Lado</th><th>Distância</th><th>Tamanho</th><th></th></tr>${walls.sort((a,b)=>b.px-a.px).map(w=>`<tr><td>${fp(w.px)}–${fp(w.px+step)}</td><td class="${w.side==='compra'?'up':'dn'}">${w.side}</td><td>${pct(w.px/p-1,2)}</td><td>${usd(w.usd)}</td><td style="width:30%"><div style="height:8px;border-radius:4px;background:${w.side==='compra'?'#22c55e':'#ef4444'};width:${w.usd/mx*100}%"></div></td></tr>`).join('')}</table></div></div>`};
+
+VIEWS.rsi=async(M,ok)=>{const TF=[['15 min','15'],['1 h','60'],['4 h','240'],['Dia','D'],['Semana','W']];const coins=COINS;
+  const res=await Promise.all(coins.map(c=>Promise.all(TF.map(([,iv])=>klines(c+'USDT',iv,200).then(k=>rsiLast(k.map(x=>x.c))).catch(()=>null)))));if(!ok())return;
+  const cell=v=>v==null?'<td class="mut">—</td>':`<td style="color:${v<30?'#f5b300':v>70?'#ef4444':'#e8eaed'};font-weight:${v<30||v>70?600:400}">${nf(v,1)}</td>`;
+  M.innerHTML=`<div class="card"><h3>RSI Mestre (14 períodos)</h3><p class="mut sm">Âmbar = sobrevenda (&lt;30) · vermelho = sobrecompra (&gt;70).</p><div class="scroll"><table><tr><th>Moeda</th>${TF.map(t=>`<th>${t[0]}</th>`).join('')}</tr>${coins.map((c,i)=>`<tr><td>${c}</td>${res[i].map(cell).join('')}</tr>`).join('')}</table></div></div>`};
+
+VIEWS.todas=async(M,ok)=>{M.innerHTML='<div class="status">Calculando o mapa de cada moeda (janela de 30 dias, velas de 1 h)…</div>';const out=[];
+  for(const c of COINS){if(!ok())return;try{const sym=c+'USDT';const[k,oi,tk]=await Promise.all([klines(sym,'60',720),openInterest(sym,'1h',720),ticker(sym)]);const p=+tk.lastPrice,sh=sigmaH(k,60);const m=liqModel(k,oi,p),a=analyze(m,p,sh);out.push({c,p,a,sh,ch:+tk.price24hPcnt,f:+tk.fundingRate})}catch(e){out.push({c,err:e.message})}
+    M.innerHTML=table()}
+  function table(){return`<div class="card"><h3>Daytrade · todas as moedas</h3><div class="scroll"><table><tr><th>Moeda</th><th>Preço</th><th>24 h</th><th>Funding</th><th>Liquidez ±10%</th><th>Apoio</th><th>Venda</th><th>Leitura</th></tr>${out.map(o=>o.err?`<tr><td>${o.c}</td><td colspan="7" class="l err">${esc(o.err)}</td></tr>`:(()=>{const r=o.a.r10.s/Math.max(1,o.a.r10.l);return`<tr><td>${o.c}</td><td>${fp(o.p)}</td><td class="${o.ch>=0?'up':'dn'}">${pct(o.ch,1)}</td><td>${nf(o.f*100,4)}%</td><td>${r>=1?nf(r,1)+':1 ▲':'1:'+nf(1/r,1)+' ▼'}</td><td>${o.a.apoio?fp(o.a.apoio.lo)+'–'+fp(o.a.apoio.hi):'—'}</td><td>${o.a.venda?fp(o.a.venda.lo)+'–'+fp(o.a.venda.hi):'—'}</td><td class="l">${r>=3?'combustível para short squeeze':r<=1/3?'combustível para long squeeze':'equilibrado'}</td></tr>`})()).join('')}</table></div></div>`}};
+
+VIEWS.sr=async(M,ok)=>{const D=await liqData(st.coin);if(!ok())return;const k=D.k4h,p=D.price,piv=[];
+  for(let i=3;i<k.length-3;i++){const w=k.slice(i-3,i+4);if(k[i].h===Math.max(...w.map(x=>x.h)))piv.push(k[i].h);if(k[i].l===Math.min(...w.map(x=>x.l)))piv.push(k[i].l)}
+  const tol=p*.006,cl=[];for(const v of piv.sort((a,b)=>a-b)){const c=cl.at(-1);if(c&&v-c.hi<=tol){c.hi=v;c.n++;c.s+=v}else cl.push({lo:v,hi:v,n:1,s:v})}
+  const lv=cl.filter(c=>c.n>=2).map(c=>{const m=c.s/c.n,b=D.long.bins.find(b=>m>=b.lo&&m<b.hi);return{m,n:c.n,liq:b?b.tot:0}}).filter(x=>Math.abs(x.m/p-1)<.25).sort((a,b)=>b.m-a.m);
+  M.innerHTML=`<div class="card"><h3>Suportes e resistências · ${esc(st.coin)}</h3><p class="mut sm">Topos e fundos do gráfico de 4 h (50 dias) que se repetem, cruzados com a liquidez estimada no nível.</p><div class="scroll"><table><tr><th>Nível</th><th>Tipo</th><th>Distância</th><th>Toques</th><th>Liquidez no nível</th><th>Chance 1 sem</th></tr>
+  ${lv.map(x=>`<tr><td>${fp(x.m)}</td><td class="${x.m>p?'dn':'up'}">${x.m>p?'resistência':'suporte'}</td><td>${pct(x.m/p-1)}</td><td>${x.n}</td><td>${x.liq?usd(x.liq):'—'}</td><td>${pFmt(pTouch(p,x.m,D.sh,168))}</td></tr>`).join('')}</table></div></div>`};
+
+VIEWS.leitura=async(M,ok)=>{const S=await getSopr();if(!ok())return;const L=S.last,rows=S.rows.filter(r=>r.t>=Date.now()-730*864e5);const now=L.c;
+  const nRed=S.rows.slice(-120).filter(r=>r.key==='prej').length;
+  M.innerHTML=`<p class="mut sm">Inclui a vela em andamento. Os últimos dias são estimados: a BGeometrics grátis entrega o dado real com ~7 dias de atraso (real até ${esc(S.lastReal)}).</p>
+  <div class="kpis"><div class="card kpi"><div class="lbl">SOPR de 7 dias ${L.isEst?'<span class="pill">est.</span>':''}</div><div class="val">${nf(L.s7,3)}</div><div class="note">${L.ext==='prej'?'prejuízo extremo (os 5% mais baixos dos últimos 3 anos)':L.ext==='lucro'?'lucro extremo (os 5% mais altos dos últimos 3 anos)':'faixa normal'}</div></div>
+  <div class="card kpi"><div class="lbl">Preço em que o dia fica em prejuízo extremo</div><div class="val">≤ US$ ${fp(S.pxLoss)}</div><div class="note">hoje o preço está ${nf(Math.abs(now/S.pxLoss-1)*100,1)}% ${now<S.pxLoss?'abaixo':'acima'} disso · SOPR de um dia = ${nf(L.sopr,3)} · do outro lado: lucro ≥ US$ ${fp(S.pxGain)}</div></div>
+  <div class="card kpi"><div class="lbl">Custo médio do curto prazo (estimado) <span class="mut">erra ~${nf(S.costErr*100,1)}%</span></div><div class="val">US$ ${fp(L.cost)}</div><div class="note">preço ${pct(now/L.cost-1)} · VWAP de ${S.N} dias calibrado na STH realized price</div></div></div>
+  <div class="card"><h3><span class="am">●</span> BTC · Preço × custo médio de quem comprou recentemente</h3><p class="mut sm">Linha roxa = custo médio estimado de quem comprou há pouco. Preço acima dela: o curto prazo está no lucro; abaixo: no prejuízo. Não é sinal.${nRed?` Sinais de prejuízo extremo nos últimos 120 dias: ${nRed}.`:''}</p>
+  <div class="legend"><span><i style="background:#f97316"></i>preço BTC</span><span><i style="background:#a855f7"></i>custo médio (est.)</span><span><i style="background:#5eead4"></i>custo on-chain real</span><span><i class="dot" style="background:#ef4444"></i>dia-chave de prejuízo</span><span><i class="dot" style="background:#22c55e"></i>dia-chave de lucro</span></div>
+  <div class="fig tall"><svg id="sp"></svg></div></div>
+  <div class="card sec"><h3><span class="am">●</span> BTC · SOPR de curto prazo</h3><p class="mut sm">STH-SOPR real on-chain (BGeometrics) até ${esc(S.lastReal)}; dias seguintes estimados. Barras mais claras = estimado. Linhas tracejadas = extremos de 5% (3 anos). <span class="full">β = ${nf(S.beta,3)}, erro médio da estimativa ${nf(S.soprErr,4)}.</span></p><div class="fig mid"><svg id="sb"></svg></div></div>`;
+  const xs=rows.map(r=>r.t),sp=$('#sp'),sb=$('#sb');
+  const hov=t=>{const r=rows.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);return`<b>${new Date(r.t).toLocaleDateString('pt-BR')}</b><br>Preço: <b>US$ ${fp(r.c)}</b><br>Custo médio curto prazo (est.): <b>US$ ${fp(r.cost)}</b> (${pct(r.c/r.cost-1)})${r.realP?`<br>Real on-chain: US$ ${fp(r.realP)}`:''}<br>SOPR 7d: ${nf(r.s7,3)}${r.isEst?' (est.)':''}`};
+  mount(sp,()=>drawLines(sp,{xs,fmtX:dfmt,fmtY:v=>nf(v/1000,0)+' mil',series:[{pts:rows.map(r=>[r.t,r.c]),c:'#f97316',w:1.5},{pts:rows.map(r=>[r.t,r.cost]),c:'#a855f7',w:1.6},{pts:rows.map(r=>[r.t,r.realP]),c:'#5eead4',dash:1,w:1.2}],dots:rows.filter(r=>r.key).map(r=>[r.t,r.c,r.key==='prej'?'#ef4444':'#22c55e']),hover:hov}));
+  const bars=rows.map(r=>[r.t,r.s7,r.s7<1?'#ef4444':'#22c55e',r.isEst?.45:.9]);bars.base=1;bars.refs=[[S.p5,'#ef4444'],[S.p95,'#22c55e'],[1,'#555']];
+  mount(sb,()=>drawLines(sb,{xs,fmtX:dfmt,fmtY:v=>nf(v,3),series:[],bars,hover:hov}))};
+
+VIEWS.funding=async(M,ok)=>{const sym=st.coin+'USDT';const[fh,oi,k,ls,tk,ctx]=await Promise.all([fundingHist(sym),openInterest(sym,'1h',168),klines(sym,'60',168),lsRatio(sym),ticker(sym),hlCtx().catch(()=>null)]);if(!ok())return;
+  let hlc=null;if(ctx){const i=ctx[0].universe.findIndex(u=>u.name===st.coin);if(i>=0)hlc=ctx[1][i]}
+  const f=+tk.fundingRate,oiV=+tk.openInterestValue,oiCh=oi.at(-1).oi/oi.at(-25).oi-1,pxCh=k.at(-1).c/k.at(-25).c-1;
+  const read=oiCh>0&&pxCh<0?'OI subindo com preço caindo: entrando short novo (combustível para squeeze se virar)':oiCh>0&&pxCh>0?'OI e preço subindo: entrando long novo (alavancagem crescendo)':oiCh<0&&pxCh<0?'OI caindo com preço caindo: longs sendo liquidados/fechados':'OI caindo com preço subindo: shorts fechando (short covering)';
+  M.innerHTML=`<div class="kpis"><div class="card kpi"><div class="lbl">Funding agora (Bybit, 8 h)</div><div class="val ${f<0?'dn':'up'}">${nf(f*100,4)}%</div><div class="note">${f<0?'shorts pagando longs':'longs pagando shorts'} · anualizado ${nf(f*3*365*100,1)}%${hlc?` · Hyperliquid (1 h): ${nf(+hlc.funding*100,4)}%`:''}</div></div>
+  <div class="card kpi"><div class="lbl">Open interest (Bybit)</div><div class="val">${usd(oiV)}</div><div class="note">${pct(oiCh)} em 24 h${hlc?` · Hyperliquid: ${usd(+hlc.openInterest*+hlc.markPx)}`:''}</div></div>
+  <div class="card kpi"><div class="lbl">Contas long na Bybit</div><div class="val">${nf(ls.at(-1).b*100,1)}%</div><div class="note">${ls.at(-1).b>.6?'varejo muito comprado':ls.at(-1).b<.4?'varejo muito vendido':'equilibrado'}</div></div></div>
+  <div class="alert">${esc(read)}.</div>
+  <div class="grid2"><div class="card"><h3>Funding · últimos ${fh.length} períodos</h3><div class="fig mid"><svg id="fh"></svg></div></div>
+  <div class="card"><h3>Open interest × preço · 7 dias</h3><div class="legend"><span><i style="background:#5b9bff"></i>OI</span><span><i style="background:#f97316"></i>preço (escala própria)</span></div><div class="fig mid"><svg id="oi"></svg></div></div></div>`;
+  const b=fh.map(x=>[x.t,x.f*100,x.f<0?'#ef4444':'#22c55e']);b.base=0;b.refs=[[0,'#555']];const s1=$('#fh');mount(s1,()=>drawLines(s1,{xs:fh.map(x=>x.t),fmtX:dfmtD,fmtY:v=>nf(v,3)+'%',series:[],bars:b,hover:t=>{const r=fh.reduce((a,c)=>Math.abs(c.t-t)<Math.abs(a.t-t)?c:a);return`${new Date(r.t).toLocaleString('pt-BR')}<br>funding <b>${nf(r.f*100,4)}%</b>`}}));
+  const omin=Math.min(...oi.map(x=>x.oi)),omax=Math.max(...oi.map(x=>x.oi)),cmin=Math.min(...k.map(x=>x.c)),cmax=Math.max(...k.map(x=>x.c));const sc=v=>omin+(v-cmin)/(cmax-cmin||1)*(omax-omin);
+  const s2=$('#oi');mount(s2,()=>drawLines(s2,{xs:oi.map(x=>x.t),fmtX:dfmtD,fmtY:v=>nf(v/1000,1)+' mil',series:[{pts:oi.map(x=>[x.t,x.oi]),c:'#5b9bff',w:1.6},{pts:k.map(x=>[x.t,sc(x.c)]),c:'#f97316',w:1.1}],hover:t=>{const r=oi.reduce((a,c)=>Math.abs(c.t-t)<Math.abs(a.t-t)?c:a),kk=k.reduce((a,c)=>Math.abs(c.t-t)<Math.abs(a.t-t)?c:a);return`${new Date(r.t).toLocaleString('pt-BR')}<br>OI <b>${nf(r.oi,0)} ${esc(st.coin)}</b><br>preço ${fp(kk.c)}`}}))};
+
+VIEWS.radar=async(M,ok)=>{const L=(await allTickers()).filter(t=>t.symbol.endsWith('USDT')).sort((a,b)=>b.turnover24h-a.turnover24h).slice(0,30);if(!ok())return;
+  const read=t=>{const f=+t.fundingRate,c=+t.price24hPcnt;if(f<0&&c<-.03)return['shorts pagando com preço caindo: combustível para squeeze','am'];if(f>.0003&&c>.03)return['longs esticados pagando caro','dn'];if(Math.abs(c)>.08)return['movimento forte em 24 h','am'];return['—','mut']};
+  const hot=L.filter(t=>read(t)[1]==='am').length;badges.radar=hot;navs();
+  M.innerHTML=`<div class="card"><h3>Radar · 30 maiores perpétuos da Bybit por volume</h3><p class="mut sm">Clique numa moeda para abrir a liquidez dela (as 8 principais).</p><div class="scroll"><table><tr><th>Moeda</th><th>Preço</th><th>24 h</th><th>Funding (8 h)</th><th>Open interest</th><th>Volume 24 h</th><th style="text-align:left">Leitura</th></tr>
+  ${L.map(t=>{const c=t.symbol.replace('USDT',''),r=read(t);return`<tr ${COINS.includes(c)?`data-c="${esc(c)}" style="cursor:pointer"`:''}><td>${esc(c)}</td><td>${fp(+t.lastPrice)}</td><td class="${+t.price24hPcnt>=0?'up':'dn'}">${pct(+t.price24hPcnt,2)}</td><td class="${+t.fundingRate<0?'dn':''}">${nf(+t.fundingRate*100,4)}%</td><td>${usd(+t.openInterestValue)}</td><td>${usd(+t.turnover24h)}</td><td class="l ${r[1]}">${esc(r[0])}</td></tr>`}).join('')}</table></div></div>`;
+  for(const tr of M.querySelectorAll('tr[data-c]'))tr.onclick=()=>{st.coin=tr.dataset.c;$('#coin').value=st.coin;st.tab='liq';st.sub='daytrade';save();render()}};
+
+VIEWS.trend=async(M,ok)=>{const TF=[['15 min','15'],['1 h','60'],['4 h','240'],['Dia','D'],['Semana','W']];const sym=st.coin+'USDT';
+  const ks=await Promise.all(TF.map(([,iv])=>klines(sym,iv,300)));if(!ok())return;
+  const rows=ks.map((k,i)=>{const cl=k.map(x=>x.c),p=cl.at(-1),e20=ema(cl,20).at(-1),e50=ema(cl,50).at(-1),e200=cl.length>=200?ema(cl,200).at(-1):null,r=rsiLast(cl);
+    let sc=0;sc+=p>e20?1:-1;sc+=e20>e50?1:-1;if(e200)sc+=e50>e200?1:-1;const v=sc>=2?['alta','up']:sc<=-2?['baixa','dn']:['lateral','am'];return{tf:TF[i][0],p,e20,e50,e200,r,v}});
+  M.innerHTML=`<div class="card"><h3>Trend · ${esc(st.coin)}</h3><p class="mut sm">Alta = preço acima da EMA 20, EMA 20 acima da 50 e 50 acima da 200. Baixa = o contrário.</p><div class="scroll"><table><tr><th>Tempo gráfico</th><th>Tendência</th><th>EMA 20</th><th>EMA 50</th><th>EMA 200</th><th>RSI</th></tr>
+  ${rows.map(r=>`<tr><td>${r.tf}</td><td class="${r.v[1]}"><b>${r.v[0]}</b></td><td>${fp(r.e20)}</td><td>${fp(r.e50)}</td><td>${r.e200?fp(r.e200):'—'}</td><td>${nf(r.r,1)}</td></tr>`).join('')}</table></div></div>`};
+VIEWS.radar_=VIEWS.radar;
+
+applyMode();render();
+setInterval(()=>{if(document.visibilityState==='visible'&&!tip.matches(':hover')&&tip.style.display!=='block')render(true)},120e3);
+}
+</script>
+</body>
+</html>
