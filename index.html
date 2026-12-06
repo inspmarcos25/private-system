@@ -120,6 +120,9 @@ td.l{text-align:left;white-space:normal}
 .gauge{position:relative;height:4px;border-radius:2px;margin-top:5px;background:linear-gradient(90deg,#f5b300 0 30%,#3a3f46 30% 70%,#ef4444 70%)}.gauge i{position:absolute;top:-2px;width:8px;height:8px;border-radius:50%;background:#fff;transform:translateX(-50%)}
 .wallalert{background:#f5c518;color:#1a1400;border-radius:10px;padding:12px;font-size:13px;display:grid;gap:4px;align-content:center}.wallalert .x{background:none;border:0;cursor:pointer;font-size:14px;color:#1a1400}
 .p3{font-size:14px;margin:4px 0 6px}.p3 b{font-size:17px}
+.legend2{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:8px 0 2px}.legend2 i{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:2px}
+.legend2 .zg{background:#16a34a}.legend2 .zr{background:#dc2626}.legend2 .cz{width:22px;background:linear-gradient(90deg,#f97316 0 4px,transparent 4px),linear-gradient(#f97316,#f97316) 0 50%/100% 2px no-repeat}.legend2 .bx{border:1px dashed #d1d5db}
+.fig{position:relative;height:320px}
 </style>
 <main id="main"><div class="status">Carregando…</div></main>
 <div class="tip" id="tip"></div>
@@ -243,20 +246,43 @@ function unmountAll(){while(observers.length)observers.pop().disconnect();while(
 
 function drawLiq(svg,cum,P){const{price,sh}=P;const rr=P.rng||.5;const bins=P.bins.filter(b=>b.hi>=price*(1-rr)&&b.lo<=price*(1+rr));const an={...P.an,up:P.an.up.filter(b=>b.lo<=price*(1+rr)),dn:P.an.dn.filter(b=>b.hi>=price*(1-rr))};const W=svg.clientWidth,H=svg.clientHeight;if(!W||!bins.length)return;
   const x=v=>(v-bins[0].lo)/(bins.at(-1).hi-bins[0].lo)*W;
-  if(!cum){const mx=Math.max(...bins.map(b=>b.tot))||1,y=v=>(H-18)-(H-44)*v/mx;const bw=Math.max(1,x(bins[0].hi)-x(bins[0].lo)-1);
-    const cols=['#1d4ed8','#3b82f6','#f59e0b'];let s='';
-    const zr=(z,c)=>z?`<rect x="${x(z.lo)}" y="0" width="${Math.max(2,x(z.hi)-x(z.lo))}" height="${H-18}" fill="${c}" opacity=".16"/><line x1="${x(z.lo)}" x2="${x(z.lo)}" y1="0" y2="${H-18}" stroke="${c}" stroke-dasharray="3 3"/><line x1="${x(z.hi)}" x2="${x(z.hi)}" y1="0" y2="${H-18}" stroke="${c}" stroke-dasharray="3 3"/>`:'';
-    s+=zr(an.apoio,'#22c55e')+zr(an.venda,'#ef4444');
-    for(const v of[an.vacDn,an.vacUp])if(v)s+=`<rect x="${x(v.lo)}" y="14" width="${x(v.hi)-x(v.lo)}" height="${H-32}" fill="url(#hatch)" opacity=".5"/>`;
-    for(const b of bins){if(!b.tot)continue;let acc=0;const arr=b.lo>=price?b.S:b.L;for(let g=0;g<3;g++){if(!arr[g])continue;const h=(H-44)*arr[g]/mx;s+=`<rect x="${x(b.lo)}" y="${y(acc)-h}" width="${bw}" height="${h}" fill="${cols[g]}"/>`;acc+=arr[g]}}
-    s+=`<line x1="${x(price)}" x2="${x(price)}" y1="14" y2="${H-18}" stroke="#fff" stroke-width="1.2" stroke-dasharray="4 3"/><path d="M${x(price)-5},${H-17} L${x(price)+5},${H-17} L${x(price)},${H-10} Z" fill="#ef4444"/>`;
-    s+=`<text x="4" y="27" fill="#8b9199" font-size="10">${usd(mx)}</text><line x1="0" x2="${W}" y1="13" y2="13" stroke="#3a3f46"/>`;
-    if(P.walls){const wm=Math.max(...P.walls.map(w=>w.usd))||1;for(const w of P.walls){if(w.hi<bins[0].lo||w.lo>bins.at(-1).hi)continue;const hh=Math.max(2,10*w.usd/wm);s+=`<rect x="${x(w.lo)}" y="${12-hh}" width="${Math.max(2,x(w.hi)-x(w.lo))}" height="${hh}" fill="${w.side==='b'?'#9ca3af':'#e5e7eb'}"/>`}}
-    if(P.hz&&W>380){if(an.apoio)s+=`<text x="${x(an.apoio.lo)-3}" y="27" fill="#cbd5e1" font-size="10" text-anchor="end">${P.hz[0]} ${pFmt(pTouch(price,an.apoio.hi,sh,P.hz[1]))}</text>`;if(an.venda)s+=`<text x="${x(an.venda.hi)+3}" y="27" fill="#cbd5e1" font-size="10">${P.hz[0]} ${pFmt(pTouch(price,an.venda.lo,sh,P.hz[1]))}</text>`}
-    const cx=v=>clamp(x(v),0,W),arrow=(c,yy)=>{const x1=cx(c.from),x2=cx(c.to),l=Math.min(x1,x2),r=Math.max(x1,x2),left=l<W/2;return`<line x1="${x1}" y1="${yy}" x2="${x2}" y2="${yy}" stroke="#f97316" stroke-width="2" marker-end="url(#arr)"/><text x="${left?l:r}" y="${yy-4}" fill="#fb923c" font-size="10" text-anchor="${left?'start':'end'}">⚡ se liquidar ${fp(c.from)} → até ${fp(c.to)} · ${usd(c.usd)}</text>`};
-    if(W>420){if(an.cUp)s+=arrow(an.cUp,46);if(an.cDn)s+=arrow(an.cDn,64)}
-    if(an.vacDn&&W>520)s+=`<text x="${x(an.vacDn.hi)-4}" y="${H*.42}" fill="#f5b300" font-size="10.5" text-anchor="end">⚠ vácuo ${fp(an.vacDn.lo)}–${fp(an.vacDn.hi)}</text>`;
-    const tk=niceStep((bins.at(-1).hi-bins[0].lo)/(W<520?4:7));for(let v=Math.ceil(bins[0].lo/tk)*tk;v<bins.at(-1).hi;v+=tk)s+=`<text x="${x(v)}" y="${H-4}" fill="#8b9199" font-size="10.5" text-anchor="middle">${fp(v)}</text>`;
+  if(!cum){
+    /* área: 0–14 paredes do livro · 18–(H-26) barras · rodapé com eixo e marcador do preço */
+    const T=18,B=H-26,mx=Math.max(...bins.map(b=>b.tot))||1,y=v=>B-(B-T-6)*v/mx,bw=Math.max(1,x(bins[0].hi)-x(bins[0].lo)-.6),cx=v=>clamp(x(v),0,W);
+    const cols=['#2563eb','#7cb4ff','#f5a524'];let s='';
+    /* aglomerados de liquidez (caixas pontilhadas), fora das zonas de apoio e venda */
+    const nz=bins.filter(b=>b.tot>0).map(b=>b.tot).sort((a,b)=>a-b),thr=nz[Math.floor(nz.length*.88)]||Infinity,boxes=[];let run=null,gap=0;
+    for(const b of bins){if(b.tot>=thr){if(!run)run={lo:b.lo,hi:b.hi};else run.hi=b.hi;gap=0}else if(run){if(++gap>1){boxes.push(run);run=null;gap=0}}}if(run)boxes.push(run);
+    const ov=(a,z)=>z&&a.lo<z.hi&&a.hi>z.lo,bx=boxes.filter(b=>(b.hi-b.lo)>=(bins[0].hi-bins[0].lo)*2.5).filter(b=>!ov(b,an.apoio)&&!ov(b,an.venda)&&!(b.lo<=price&&b.hi>=price));
+    const bxUp=bx.filter(b=>b.lo>price).slice(0,3),bxDn=bx.filter(b=>b.hi<price).slice(-3);
+    for(const b of[...bxUp,...bxDn])s+=`<rect x="${x(b.lo)}" y="${T}" width="${Math.max(3,x(b.hi)-x(b.lo))}" height="${B-T}" fill="rgba(255,255,255,.03)" stroke="#d1d5db" stroke-dasharray="2 2" stroke-width=".8"/>`;
+    /* vácuo: hachurado amarelo com borda */
+    for(const v of[an.vacDn,an.vacUp])if(v)s+=`<rect x="${cx(v.lo)}" y="${T}" width="${Math.max(2,cx(v.hi)-cx(v.lo))}" height="${B-T}" fill="url(#hatch)" opacity=".55" stroke="#f5b300" stroke-width=".8"/>`;
+    /* barras empilhadas por alavancagem */
+    for(const b of bins){if(!b.tot)continue;let acc=0;const arr=b.lo>=price?b.S:b.L;for(let g=0;g<3;g++){if(!arr[g])continue;const h=(B-T-6)*arr[g]/mx;s+=`<rect x="${x(b.lo)}" y="${y(acc)-h}" width="${bw}" height="${h}" fill="${cols[g]}"/>`;acc+=arr[g]}}
+    /* apoio e venda: faixas coloridas sólidas */
+    const zr=(z,c)=>z?`<rect x="${x(z.lo)}" y="${T}" width="${Math.max(3,x(z.hi)-x(z.lo))}" height="${B-T}" fill="${c}" opacity=".55"/>`:'';s+=zr(an.apoio,'#16a34a')+zr(an.venda,'#dc2626');
+    /* cascatas: barra laranja no gatilho + seta na direção */
+    const casc=(c,up)=>{if(!c)return'';const xs=cx(c.from),xe=cx(c.to),ya=T+64;
+      return`<rect x="${xs-2.5}" y="${T}" width="5" height="${B-T}" fill="#f97316" opacity=".85"/><line x1="${xs}" y1="${ya}" x2="${xe}" y2="${ya}" stroke="#f97316" stroke-width="2.2" marker-end="url(#arr)"/><line x1="${xe}" y1="${ya-7}" x2="${xe}" y2="${ya+7}" stroke="#f97316" stroke-width="2"/>`};
+    s+=casc(an.cDn,false)+casc(an.cUp,true);
+    /* preço: linha tracejada e marcador */
+    const px=x(price);s+=`<line x1="${px}" x2="${px}" y1="2" y2="${B}" stroke="#fff" stroke-width="1.3" stroke-dasharray="4 3"/><circle cx="${px}" cy="${B+6}" r="7" fill="#dc2626" stroke="#fff" stroke-width="1"/><path d="M${px-3.5},${B+4} L${px+3.5},${B+4} L${px},${B+9} Z" fill="#fff"/>`;
+    /* faixa do livro no topo */
+    s+=`<line x1="0" x2="${W}" y1="14" y2="14" stroke="#e5e7eb" stroke-width="1"/>`;
+    if(P.walls){const wm=Math.max(...P.walls.map(w=>w.usd))||1;for(const w of P.walls){if(w.hi<bins[0].lo||w.lo>bins.at(-1).hi)continue;const hh=Math.max(2,11*w.usd/wm);s+=`<rect x="${x(w.lo)}" y="${14-hh}" width="${Math.max(3,x(w.hi)-x(w.lo))}" height="${hh}" fill="${w.side==='b'?'#cbd5e1':'#f8fafc'}" rx="1"/>`}}
+    /* textos (por cima de tudo) */
+    const tx=(t,xx,yy,c,anc,b)=>`<text x="${xx}" y="${yy}" fill="${c}" font-size="${b?11:10.5}" font-weight="${b?700:500}" text-anchor="${anc}" paint-order="stroke" stroke="#16181b" stroke-width="3">${t}</text>`;
+    s+=tx(usd(mx),4,T+12,'#9ca3af','start');
+    const hz=P.hz;if(hz&&W>380){
+      const pill=(t,xx,c,anc)=>{const w=t.length*6.4+10,x0=anc==='end'?xx-w:xx;return`<rect x="${x0}" y="${T+3}" width="${w}" height="16" rx="3" fill="#16181b" stroke="${c}"/>${tx(t,x0+w/2,T+15,c,'middle',1)}`};
+      if(an.apoio)s+=pill(Math.round(pTouch(price,an.apoio.hi,sh,hz[1])*100)+'%',x(an.apoio.hi)-1,'#ef4444','end');
+      if(an.venda)s+=pill(Math.round(pTouch(price,an.venda.lo,sh,hz[1])*100)+'%',x(an.venda.lo)+1,'#22c55e','start');
+      const nb=bxDn.at(-1),na=bxUp[0];if(nb)s+=tx(`${esc(hz[0])} ~${Math.round(pTouch(price,nb.hi,sh,hz[1])*100)}%`,x(nb.hi)-3,T+36,'#e5e7eb','end');if(na)s+=tx(`${esc(hz[0])} ~${Math.round(pTouch(price,na.lo,sh,hz[1])*100)}%`,x(na.lo)+3,T+36,'#e5e7eb','start')}
+    if(W>420){if(an.cDn){const xs=cx(an.cDn.from)-8;s+=tx(`⚡ possível cascata · se liquidar ${fp(an.cDn.from)}`,xs,T+52,'#fb923c','end',1)+tx(`→ até ${fp(an.cDn.to)} · ${usd(an.cDn.usd)}`,xs,T+66,'#fb923c','end',1)}
+      if(an.cUp){const xs=cx(an.cUp.from)+8;s+=tx(`⚡ possível cascata · se liquidar ${fp(an.cUp.from)}`,xs,T+52,'#fb923c','start',1)+tx(`→ até ${fp(an.cUp.to)} · ${usd(an.cUp.usd)}`,xs,T+66,'#fb923c','start',1)}
+      const v=an.vacDn;if(v){const xm=clamp((cx(v.lo)+cx(v.hi))/2,90,W-90);s+=tx(`⚠ vácuo ${fp(v.lo)}–${fp(v.hi)}`,xm,T+100,'#f8fafc','middle',1)+tx(`abaixo de ${fp(v.hi)} pode passar reto`,xm,T+116,'#fde68a','middle',1)}}
+    const tk=niceStep((bins.at(-1).hi-bins[0].lo)/(W<520?4:6));for(let v=Math.ceil(bins[0].lo/tk)*tk;v<bins.at(-1).hi;v+=tk)s+=`<text x="${x(v)}" y="${H-3}" fill="#9ca3af" font-size="11" text-anchor="middle">${fp(v)}</text>`;
     svg.innerHTML=`<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#f97316"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#f5b300" stroke-width="1"/></pattern></defs>`+s;
     svg.onmousemove=e=>{const r=svg.getBoundingClientRect(),v=bins[0].lo+(e.clientX-r.left)/W*(bins.at(-1).hi-bins[0].lo);const b=bins.find(b=>v>=b.lo&&v<b.hi);if(!b||!b.tot)return hideTip();
       const side=b.lo>=price,arr=side?b.S:b.L,mid=(b.lo+b.hi)/2;
@@ -264,8 +290,10 @@ function drawLiq(svg,cum,P){const{price,sh}=P;const rr=P.rng||.5;const bins=P.bi
         arr.map((a,g)=>`${TIERN[g]}: ${usd(a)}`).join('<br>')+`<br>acumulado do preço até aqui (${side?'shorts':'longs'}): <b>${usd(b.cum||0)}</b><br>chance de o preço chegar aqui: `+HORIZ.map(([l,h])=>`${l} ${pFmt(pTouch(price,mid,sh,h))}`).join(' · '))};
     svg.onmouseleave=hideTip}
   else{const all=[...an.up,...an.dn],mx=Math.max(...all.map(b=>b.cum||0))||1,y=v=>H-4-(H-14)*v/mx;
-    const pu=an.up.map(b=>`${x(b.hi)},${y(b.cum)}`).join(' '),pd=an.dn.map(b=>`${x(b.lo)},${y(b.cum)}`).join(' ');
-    svg.innerHTML=`<polyline points="${x(price)},${y(0)} ${pu}" fill="none" stroke="#22c55e" stroke-width="1.6"/><polyline points="${x(price)},${y(0)} ${pd}" fill="none" stroke="#ef4444" stroke-width="1.6"/><line x1="${x(price)}" x2="${x(price)}" y1="0" y2="${H}" stroke="#666" stroke-dasharray="3 3"/>`}}
+    const pu=an.up.map(b=>`${x(b.hi)},${y(b.cum)}`).join(' '),pd=an.dn.map(b=>`${x(b.lo)},${y(b.cum)}`).join(' '),px=x(price),lu=an.up.length?x(an.up.at(-1).hi):px,ld=an.dn.length?x(an.dn.at(-1).lo):px;
+    svg.innerHTML=`<defs><linearGradient id="gup" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c55e" stop-opacity=".35"/><stop offset="1" stop-color="#22c55e" stop-opacity="0"/></linearGradient><linearGradient id="gdn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef4444" stop-opacity=".3"/><stop offset="1" stop-color="#ef4444" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="${px},${y(0)} ${pu} ${lu},${H} ${px},${H}" fill="url(#gup)"/><polygon points="${px},${y(0)} ${pd} ${ld},${H} ${px},${H}" fill="url(#gdn)"/>
+    <polyline points="${px},${y(0)} ${pu}" fill="none" stroke="#22c55e" stroke-width="2"/><polyline points="${px},${y(0)} ${pd}" fill="none" stroke="#ef4444" stroke-width="2"/><line x1="${px}" x2="${px}" y1="0" y2="${H}" stroke="#e5e7eb" stroke-dasharray="3 3"/>`}}
 
 function drawLines(svg,P){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const{series,dots=[],xs,fmtX,fmtY,yMin,yMax,bars}=P;
   const pad={l:52,r:8,t:8,b:20};const X0=xs[0],X1=xs.at(-1);const x=t=>pad.l+(t-X0)/(X1-X0||1)*(W-pad.l-pad.r);
@@ -352,6 +380,7 @@ function liqPanel(D,an,model,id,title,hz,sub){const z=(k,zz,lbl,c)=>`<div class=
   ${an.cUp?`<div class="sm am">⚡ possível cascata acima: se liquidar ${fp(an.cUp.from)} → até ${fp(an.cUp.to)} (${usd(an.cUp.usd)} numa faixa de ${nf(an.cUp.w*100,1)}% do preço)</div>`:''}
   ${an.cDn?`<div class="sm am">⚡ possível cascata abaixo: se liquidar ${fp(an.cDn.from)} → até ${fp(an.cDn.to)} (${usd(an.cDn.usd)} numa faixa de ${nf(an.cDn.w*100,1)}%)</div>`:''}
   ${an.vacDn?`<div class="sm am">⚠ vácuo ${fp(an.vacDn.lo)}–${fp(an.vacDn.hi)}: abaixo de ${fp(an.vacDn.hi)} pode passar reto</div>`:''}
+  <div class="legend2"><span><i class="zg"></i><i class="zr"></i> zona · % = tocar em ${esc(hz[0])}</span><span><i class="cz"></i> possível cascata (não comprovado)</span><span><i class="bx"></i> aglomerado</span></div>
   <div class="fig"><svg id="h${id}"></svg></div>
   <div class="strip"><span class="dn">▼ longs ${usd(an.dn.at(-1)?.cum||0)} (est.)</span><span class="up">shorts ${usd(an.up.at(-1)?.cum||0)} (est.) ▲</span></div>
   <div class="fig cum"><svg id="c${id}"></svg></div>
@@ -398,7 +427,7 @@ const pc0=v=>Math.round(v*100)+'%';
 function zoneLine(z,p,sh,up){if(!z)return`<div class="mut sm">${up?'▲':'▼'} sem zona no alcance</div>`;const e=up?z.lo:z.hi;
   return`<div class="sm"><span class="${up?'up':'dn'}">${up?'▲':'▼'}</span> <b>${fp(z.lo)}–${fp(z.hi)}</b> ${pct(e/p-1)}<br><span class="mut">${pFmt(pTouch(p,e,sh,1))} em 1 h · ${pFmt(pTouch(p,e,sh,4))} em 4 h · ${pFmt(pTouch(p,e,sh,24))} em 24 h</span></div>`}
 
-VIEWS.daytrade=async(M,ok)=>{const B=await baseData(st.coin);if(!ok())return;const rng=st.rng||.07,p=B.price,res={};let live=p,lastTs=Date.now(),cons={},lastW=null;
+VIEWS.daytrade=async(M,ok)=>{const B=await baseData(st.coin);if(!ok())return;const rng=st.rng||.07,p=B.price,res={};let live=p,lastTs=Date.now(),cons={},lastW=null;const draws=[];
   M.innerHTML=`<div class="chips">${COINS.map(c=>`<button class="chip ${c===st.coin?'on':''}" data-c="${c}">${c}</button>`).join('')}</div>
   <div class="chips"><span class="chip on" title="Binance não responde da sua rede; a base é a Bybit">Bybit</span><span class="sep"></span>${RNG.map(r=>`<button class="chip ${r===rng?'on':''}" data-r="${r}">±${Math.round(r*100)}%</button>`).join('')}</div>
   <div class="hdr"><span class="big">${esc(B.coin)} <span id="lpx">${fp(p)}</span></span> <span id="lchg"></span> <span class="mut sm" id="cons">· calculando os mapas…</span></div>
@@ -427,7 +456,7 @@ VIEWS.daytrade=async(M,ok)=>{const B=await baseData(st.coin);if(!ok())return;con
     el.innerHTML=`<h3>${h.n}</h3>${g==null?`<div class="mut sm">sem zona dos dois lados em ±${Math.round(rng*100)}%</div>`:`<div class="ab"><span class="big2 up">▲ ${pc0(g)}</span><span class="big2 dn">▼ ${pc0(1-g)}</span></div><div class="ab mut sm"><span>acima primeiro</span><span>abaixo</span></div><div class="bar"><i style="width:${g*100}%"></i></div>`}${zoneLine(an.venda,live,B.sh,true)}${zoneLine(an.apoio,live,B.sh,false)}`;
     const D={...B,rng,trg:trigger(B.k15,an,+B.tk.fundingRate,B.oi1,B.sop?{ext:B.sop.last.ext}:null)};r.D=D;
     pn.innerHTML=liqPanel(D,an,r.m,h.k,h.n,[h.n,Math.max(h.h,1)],h.s);
-    const P={bins:r.m.bins,price:p,an,sh:B.sh,rng:Math.max(rng*2,.1),walls:lastW&&lastW.list,hz:[h.n,Math.max(h.h,1)]},hs=$('#h'+h.k),cs=$('#c'+h.k);mount(hs,()=>drawLiq(hs,false,P));mount(cs,()=>drawLiq(cs,true,P));
+    const P={bins:r.m.bins,price:p,an,sh:B.sh,rng:Math.max(rng*2.5,.15),walls:lastW&&lastW.list,hz:[h.n,Math.max(h.h,1)]},hs=$('#h'+h.k),cs=$('#c'+h.k);draws.push([P,()=>drawLiq(hs,false,P)]);mount(hs,()=>drawLiq(hs,false,P));mount(cs,()=>drawLiq(cs,true,P));
     if(h.k==='1m'){const t=D.trg;$('#nota').innerHTML=`<h3>Como a nota do roteiro foi montada (mapa de 1 mês, ${t.dir})</h3><div class="scroll"><table><tr><th>Critério</th><th>Pontos</th><th>Máx.</th></tr>${t.parts.map(q=>`<tr><td>${esc(q[0])}</td><td>${q[1]}</td><td class="mut">${q[2]}</td></tr>`).join('')}</table></div>`;
       badges.squeeze=an.r10.s/Math.max(1,an.r10.l)>=3||an.r10.l/Math.max(1,an.r10.s)>=3?1:0;badges.liq=badges.squeeze;navs()}}
   /* preço ao vivo pela WebSocket pública da Bybit */
@@ -439,7 +468,7 @@ VIEWS.daytrade=async(M,ok)=>{const B=await baseData(st.coin);if(!ok())return;con
     const tick=setInterval(()=>{const e1=$('#lstat');if(e1&&ws.readyState===1)e1.textContent=`tempo real · Bybit · última atualização há ${Math.round((Date.now()-lastTs)/1000)} s`;const t=$('#rsit');if(t)t.innerHTML=rsiTiles(B,live)},2e3);
     cleanups.push(()=>{clearInterval(ping);clearInterval(tick);try{ws.close()}catch(x){}})}catch(e){}
   /* livro de ofertas, conferido a cada 5 s */
-  const book=async()=>{try{const w=await bookWalls(B.coin,live);lastW=w;const e=$('#book');if(!e)return;const tot=w.bs+w.as||1,near=z=>z&&live>=z.lo*.9985&&live<=z.hi*1.0015;
+  const book=async()=>{try{const w=await bookWalls(B.coin,live);lastW=w;for(const[P,f]of draws){P.walls=w.list;f()}const e=$('#book');if(!e)return;const tot=w.bs+w.as||1,near=z=>z&&live>=z.lo*.9985&&live<=z.hi*1.0015;
     e.innerHTML=`<b>Livro de ofertas ao vivo</b> <span class="mut">(${esc(w.src)}, conferido a cada 5 s)</span><br>${w.venda?`<span class="dn">maior parede de venda ${fp(w.venda.lo)}–${fp(w.venda.hi)}</span> (${usd(w.venda.usd)} em ordens, ${pct(w.venda.lo/live-1)})${near(w.venda)?' <span class="pill">preço na parede</span>':''}`:''} · ${w.apoio?`<span class="up">maior apoio ${fp(w.apoio.lo)}–${fp(w.apoio.hi)}</span> (${usd(w.apoio.usd)} em ordens, ${pct(w.apoio.hi/live-1)})${near(w.apoio)?' <span class="pill">preço na parede</span>':''}`:''}${(()=>{const rg3=w.apoio&&w.venda?probs3(live,{lo:w.venda.lo},{hi:w.apoio.hi},B.sh,4):null;return rg3?`<br><b>Regime pelo livro</b> <span class="mut">(maior apoio e maior parede como suporte e resistência, próximas 4 h)</span>: ↔ lateral ${pc0(rg3.no)} · <span class="dn">baixa ${pc0(rg3.dn)}</span> · <span class="up">alta ${pc0(rg3.up)}</span>`:''})()}<br><span class="mut">pressão no livro até ±2%: compras ${pc0(w.bs/tot)} · vendas ${pc0(w.as/tot)} · parede pode sumir, não prevê direção</span>`}catch(e){}};
   book();const bi=setInterval(book,5e3);cleanups.push(()=>clearInterval(bi));
   await Promise.all(HZ.map(async h=>{try{const[kl,oi]=await hzSeries(B.sym,h.k);if(!ok())return;const m=liqModel(kl,oi,p);res[h.k]={m,an:analyze(m,p,B.sh,rng)}}catch(e){res[h.k]={err:e.message}}if(!ok())return;fill(h);summary()}))};
@@ -486,13 +515,14 @@ VIEWS.todas=async(M,ok)=>{const hz0=st.allHz||'1d',rg=st.allRng||'auto',per=st.a
     ${t.ev?`<div class="alert">↻ <b>15 min: ${esc(t.ev.t)}.</b> ${esc(t.ev.txt)} Sozinho não prevê direção.</div>`:''}
     ${an.vacDn?`<div class="sm am">⚠ vácuo ${fp(an.vacDn.lo)}–${fp(an.vacDn.hi)}: abaixo de ${fp(an.vacDn.hi)} pode passar reto</div>`:''}
     ${an.cUp?`<div class="sm am">⚡ possível cascata acima: se liquidar ${fp(an.cUp.from)} → até ${fp(an.cUp.to)} (${usd(an.cUp.usd)})</div>`:''}
+    <div class="legend2"><span><i class="zg"></i><i class="zr"></i> zona · % = tocar em ${HZN[s.hk]}</span><span><i class="cz"></i> possível cascata (não comprovado)</span></div>
     <div class="fig"><svg id="ha-${c}"></svg></div>
-    <div class="strip"><span class="dn">▼ longs ${usd(an.dn.filter(b=>b.hi>=s.p*(1-Math.max(s.rng*2,.12))).at(-1)?.cum||0)} (est.)</span><span class="up">shorts ${usd(an.up.filter(b=>b.lo<=s.p*(1+Math.max(s.rng*2,.12))).at(-1)?.cum||0)} (est.) ▲</span></div>
+    <div class="strip"><span class="dn">▼ longs ${usd(an.dn.filter(b=>b.hi>=s.p*(1-Math.max(s.rng*2.5,.15))).at(-1)?.cum||0)} (est.)</span><span class="up">shorts ${usd(an.up.filter(b=>b.lo<=s.p*(1+Math.max(s.rng*2.5,.15))).at(-1)?.cum||0)} (est.) ▲</span></div>
     <div class="fig cum"><svg id="ca-${c}"></svg></div>
     <div class="zones">${al?`<div class="wallalert"><div class="ab"><b>⚠ Tiraram ${al.kind==='apoio'?'o apoio':'a venda'}</b><button class="x" data-dx="${c}" aria-label="Fechar">✕</button></div><div class="ab"><b style="font-size:17px">${fp(al.lo)}–${fp(al.hi)}</b><span>${esc(al.time)}</span></div><div>${usd(al.from)} → ${usd(al.to)} (${pct(al.to/al.from-1,0)})</div></div>`:zc(an.apoio,'Apoio','#5b9bff','a')}${zc(an.venda,'Venda','#ef4444','v')}</div>`;
     for(const b of el.querySelectorAll('[data-ph]'))b.onclick=()=>{per[c]=b.dataset.ph;st.allPer=per;save();el.innerHTML=`<h3>${c}</h3><div class="mut sm">carregando ${HZN[b.dataset.ph]}…</div>`;load(c)};
     const dx=el.querySelector('[data-dx]');if(dx)dx.onclick=()=>{delete alerts[c];panel(c)};
-    const P={bins:s.m.bins,price:s.p,an,sh:s.sh,rng:Math.max(s.rng*2,.12),hz:[HZN[s.hk],HZH[s.hk]]},h=$('#ha-'+c),cc=$('#ca-'+c);mount(h,()=>drawLiq(h,false,P));mount(cc,()=>drawLiq(cc,true,P))}
+    const P={bins:s.m.bins,price:s.p,an,sh:s.sh,rng:Math.max(s.rng*2.5,.15),hz:[HZN[s.hk],HZH[s.hk]]},h=$('#ha-'+c),cc=$('#ca-'+c);mount(h,()=>drawLiq(h,false,P));mount(cc,()=>drawLiq(cc,true,P))}
   const load=async c=>{try{S[c]=await coinAll(c,per[c]||hz0,rg)}catch(e){S[c]={err:e.message}}if(!ok())return;panel(c);drawCap();status()};
   /* preços ao vivo de todas as moedas */
   try{const ws=new WebSocket('wss://stream.bybit.com/v5/public/linear');ws.onopen=()=>ws.send(JSON.stringify({op:'subscribe',args:ALLC.map(c=>'tickers.'+c+'USDT')}));
