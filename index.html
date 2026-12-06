@@ -194,7 +194,7 @@ function niceStep(x){const p=10**Math.floor(Math.log10(x)),m=x/p;return(m<1.5?1:
    pelo nível depois que ela nasceu, e encolhe quando o OI cai (fechamentos). Sobra o que ainda está "liquidável". */
 const TIERS=[{L:5,w:.2,g:0},{L:10,w:.3,g:0},{L:25,w:.2,g:1},{L:50,w:.15,g:1},{L:100,w:.15,g:2}];
 const TIERN=['baixa alavancagem (≤10x)','média (25–50x)','alta (≥100x)'];
-function liqModel(kl,oi,price){const n=kl.length,O=new Float64Array(n);let k=0;
+function liqModel(kl,oi,price,tiers=TIERS){const n=kl.length,O=new Float64Array(n);let k=0;
   for(let i=0;i<n;i++){while(k+1<oi.length&&oi[k+1].t<=kl[i].t)k++;const a=oi[k],b=oi[k+1];O[i]=b&&kl[i].t>=a.t?a.oi+(b.oi-a.oi)*(kl[i].t-a.t)/(b.t-a.t):a.oi}
   const smin=new Float64Array(n+1),smax=new Float64Array(n+1),S=new Float64Array(n+1);smin[n]=Infinity;smax[n]=-Infinity;S[n]=1;
   for(let i=n-1;i>=0;i--){smin[i]=Math.min(smin[i+1],kl[i].l);smax[i]=Math.max(smax[i+1],kl[i].h);const d=i+1<n?O[i+1]-O[i]:0;S[i]=S[i+1]*(1-(d<0&&O[i]>0?Math.min(.9,-d/O[i]):0))}
@@ -202,7 +202,7 @@ function liqModel(kl,oi,price){const n=kl.length,O=new Float64Array(n);let k=0;
   const bins=Array.from({length:nb},(_,j)=>({lo:(b0+j)*step,hi:(b0+j+1)*step,L:[0,0,0],S:[0,0,0]}));
   const mm=.004;
   for(let i=1;i<n;i++){const d=O[i]-O[i-1];if(d<=0)continue;const c=kl[i],tp=(c.h+c.l+c.c)/3,rng=c.h-c.l||1,ls=clamp(.5+.25*(c.c-c.o)/rng,.25,.75),not=d*tp*S[i];
-    for(const t of TIERS){const ll=tp*(1-1/t.L+mm),sl=tp*(1+1/t.L-mm);
+    for(const t of tiers){const ll=tp*(1-1/t.L+mm),sl=tp*(1+1/t.L-mm);
       if(smin[i+1]>ll){const j=Math.floor(ll/step)-b0;if(j>=0&&j<nb)bins[j].L[t.g]+=not*ls*t.w}
       if(smax[i+1]<sl){const j=Math.floor(sl/step)-b0;if(j>=0&&j<nb)bins[j].S[t.g]+=not*(1-ls)*t.w}}}
   for(const b of bins){b.l=b.L[0]+b.L[1]+b.L[2];b.s=b.S[0]+b.S[1]+b.S[2];b.tot=b.l+b.s}
@@ -336,7 +336,7 @@ async function soprData(){
 let soprCache=null;const getSopr=()=>soprCache||(soprCache=soprData().catch(e=>{soprCache=null;throw e}));
 
 /* ---------- estado e navegação ---------- */
-const TABS={radar:['Radar',[['radar','Radar']]],liq:['Liquidez',[['squeeze','Squeeze'],['daytrade','Daytrade'],['todas','Daytrade Todas Cryptos'],['rsi','RSI Mestre'],['sr','Suportes e resistências'],['ordens','Ordens']]],sopr:['SOPR',[['leitura','Leitura'],['funding','Funding e OI']]],trend:['Trend',[['trend','Trend']]]};
+const TABS={radar:['Radar',[['radar','Radar']]],liq:['Liquidez',[['squeeze','Squeeze'],['daytrade','Daytrade'],['todas','Daytrade Todas Cryptos'],['rsi','RSI Mestre'],['sr','Suportes e resistências'],['dtacoes','Daytrade ações'],['sqacoes','Squeeze ações'],['ordens','Ordens']]],sopr:['SOPR',[['leitura','Leitura'],['funding','Funding e OI']]],trend:['Trend',[['trend','Trend']]]};
 const ICON={radar:'◎',liq:'≋',sopr:'∿',trend:'↗'};
 let st={tab:'liq',sub:'daytrade',coin:'BTC',mode:'completo'};
 try{Object.assign(st,JSON.parse(localStorage.getItem('ps-state'))||{})}catch(e){}
@@ -367,8 +367,8 @@ async function liqData(coin){const sym=coin+'USDT';
 const prevZones={};
 function zoneStatus(key,z,price){if(!z)return'—';const p=prevZones[key];prevZones[key]=z.usd;const d=Math.min(Math.abs(price/z.lo-1),Math.abs(price/z.hi-1));
   if(price>=z.lo&&price<=z.hi||d<.005)return'preço a '+nf(d*100,2)+'%';if(p==null)return'medindo';return z.usd>=p*.97?'firme':'enfraquecendo'}
-function rsiLine(D,lvl){const r=[['SEMANA',D.kW],['DIA',D.kD],['4 H',D.k4h],['15 MIN',D.k15]].map(([n,k])=>{const v=rsiAt(k,lvl);return`${n} <b class="rsi-c" style="color:${v<30?'#f5b300':v>70?'#ef4444':'#e8eaed'}">${nf(v,1)}</b>`});
-  const d=rsiAt(D.kD,lvl);return r.join(' · ')+` <span class="mut">${d<30?'sobrevenda':d>70?'sobrecompra':''}</span>`}
+function rsiLine(D,lvl){const r=[['SEMANA',D.kW],['DIA',D.kD],['4 H',D.k4h],['15 MIN',D.k15]].map(([n,k])=>{const v=rsiAt(k,lvl);if(v==null)return`${n} <b class="mut">—</b>`;return`${n} <b class="rsi-c" style="color:${v<30?'#f5b300':v>70?'#ef4444':'#e8eaed'}">${nf(v,1)}</b>`});
+  const d=rsiAt(D.kD,lvl);return r.join(' · ')+` <span class="mut">${d!=null&&d<30?'sobrevenda':d>70?'sobrecompra':''}</span>`}
 function liqPanel(D,an,model,id,title,hz,sub){const z=(k,zz,lbl,c)=>`<div class="zone"><div class="h"><span style="color:${c}">▬ ${lbl}</span><span class="pill">${esc(zoneStatus(D.coin+id+k,zz,D.price))}</span></div>${zz?`<div class="rng">${fp(zz.lo)}–${fp(zz.hi)}</div><div class="mut sm">${usd(zz.usd)} · chance de tocar em ${hz[0]}: ${pFmt(pTouch(D.price,(zz.lo+zz.hi)/2,D.sh,hz[1]))}</div><div class="rsi">RSI se o preço for a ${fp(lbl==='Apoio'?zz.hi:zz.lo)}:<br>${rsiLine(D,lbl==='Apoio'?zz.hi:zz.lo)}</div>`:`<div class="mut sm">sem zona relevante em ±${nf((D.rng||.1)*100,0)}%</div>`}</div>`;
   const t=D.trg,ch=pct(+D.tk.price24hPcnt,2);
   const p3=probs3(D.price,an.venda,an.apoio,D.sh,hz[1]);
@@ -483,16 +483,16 @@ async function coinAll(coin,hk,rg){const sym=coin+'USDT';
   if(rg==='auto'){for(const r of RNG){an=analyze(m,p,sh,r);rng=r;if(an.apoio&&an.venda)break}}else an=analyze(m,p,sh,rg);
   const oiH=ser[1].filter((_,i,a)=>(a.length-1-i)%12===0);
   return{coin,sym,tk,p,k15,k4h,kD,kW,m,an,rng,sh,hk,trg:trigger(k15,an,+tk.fundingRate,oiH.length>5?oiH:ser[1],null)}}
-function gaugeTile(n,k,px){const v=rsiAt(k,px),pv=rsiArr(k.map(x=>x.c)).at(-2);
+function gaugeTile(n,k,px){const v=rsiAt(k,px),pv=rsiArr(k.map(x=>x.c)).at(-2);if(v==null)return`<div class="tile"><small>${n}</small><b>—</b><div class="gauge"></div></div>`;
   return`<div class="tile ${v<30?'lo':v>70?'hi':''}"><small>${n}</small><b>${nf(v,1)}</b> <span class="${v>=pv?'up':'dn'}">${v>=pv?'▲':'▼'}</span><div class="gauge"><i style="left:${clamp(v,0,100)}%"></i></div></div>`}
-VIEWS.todas=async(M,ok)=>{const hz0=st.allHz||'1d',rg=st.allRng||'auto',per=st.allPer||{},S={},live={},alerts=ALLALERTS,walls={};let t0=Date.now();
+const multiView=cfg=>async(M,ok)=>{const ALLC=cfg.list,A=cfg.A,L=c=>esc(A[c].label);const hz0=st.allHz||'1d',rg=st.allRng||'auto',per=st.allPer||{},S={},live={},alerts=ALLALERTS,walls={};let t0=Date.now();
   M.innerHTML=`<div class="chips"><span class="mut sm">Todos</span>${Object.entries(HZN).map(([k,n])=>`<button class="chip ${k===hz0?'on':''}" data-ah="${k}">${n}</button>`).join('')}<span class="sep"></span>
     <button class="chip ${rg==='auto'?'on':''}" data-ar="auto">auto</button>${RNG.map(r=>`<button class="chip ${r===rg?'on':''}" data-ar="${r}">±${Math.round(r*100)}%</button>`).join('')}<span class="sep"></span>
     <button class="btn sm" id="snd2">${st.sound?'🔔 Aviso sonoro ligado':'🔕 Aviso sonoro desligado'}</button></div>
   <div class="mut sm" id="astat">carregando 0/${ALLC.length}…</div>
-  <div class="capstrip" id="cap"><div class="caplbl">captura primeiro<br><span class="mut">est. · não prevê direção</span></div><div class="capgrid">${ALLC.map(c=>`<a class="capc" href="#cp-${c}" data-cc="${c}"><b>${c}</b><span>…</span></a>`).join('')}</div></div>
-  <div class="grid2">${ALLC.map(c=>`<div class="card" id="cp-${c}"><h3>${c}</h3><div class="mut sm">carregando…</div></div>`).join('')}</div>
-  <p class="mut sm">Mapas estimados com OI e velas da Bybit. "Captura primeiro" = chance de o preço chegar antes na zona de cima ou na de baixo, só pela distância. Ferramenta de leitura, não recomendação de investimento.</p>`;
+  <div class="capstrip" id="cap"><div class="caplbl">captura primeiro<br><span class="mut">est. · não prevê direção</span></div><div class="capgrid">${ALLC.map(c=>`<a class="capc" href="#cp-${c}" data-cc="${c}"><b>${L(c)}</b><span>…</span></a>`).join('')}</div></div>
+  <div class="grid2">${ALLC.map(c=>`<div class="card" id="cp-${c}"><h3>${L(c)}</h3><div class="mut sm">carregando…</div></div>`).join('')}</div>
+  <p class="mut sm">${cfg.note} "Captura primeiro" = chance de o preço chegar antes na zona de cima ou na de baixo, só pela distância. Ferramenta de leitura, não recomendação de investimento.</p>`;
   const stk=$('#cap');stk.style.top=($('header').offsetHeight)+'px';
   for(const b of document.querySelectorAll('[data-ah]'))b.onclick=()=>{st.allHz=b.dataset.ah;st.allPer={};save();render()};
   for(const b of document.querySelectorAll('[data-ar]'))b.onclick=()=>{st.allRng=b.dataset.ar==='auto'?'auto':+b.dataset.ar;save();render()};
@@ -500,16 +500,16 @@ VIEWS.todas=async(M,ok)=>{const hz0=st.allHz||'1d',rg=st.allRng||'auto',per=st.a
   for(const a of document.querySelectorAll('.capc'))a.onclick=e=>{e.preventDefault();const t=$('#cp-'+a.dataset.cc);if(t)scrollTo({top:t.getBoundingClientRect().top+scrollY-$('header').offsetHeight-stk.offsetHeight-8,behavior:'smooth'})};
   const cap=c=>{const s=S[c];if(!s||s.err)return null;const g=upFirst(live[c]||s.p,s.an.venda,s.an.apoio);return g==null?null:g};
   function drawCap(){for(const c of ALLC){const el=document.querySelector(`.capc[data-cc="${c}"]`);if(!el)continue;const s=S[c],g=cap(c);
-    el.classList.toggle('hot',g!=null&&Math.max(g,1-g)>=.7);el.innerHTML=`<b>${c}</b><span class="${g==null?'mut':g>=.5?'up':'dn'}">${g==null?'…':(g>=.5?'▲ ':'▼ ')+pc0(Math.max(g,1-g))}</span><small>${s&&!s.err?(s.hk==='1d'?'1 dia':'1 sem'):''}</small>`}}
-  function status(){const n=ALLC.filter(c=>S[c]).length;const e=$('#astat');if(e)e.textContent=`${n<ALLC.length?'carregando · ':''}${n}/${ALLC.length} mapas · preços ao vivo (Bybit, a cada negócio) · paredes: livro Hyperliquid lido a cada ~10 s · mapas recalculados a cada 2 min`}
+    el.classList.toggle('hot',g!=null&&Math.max(g,1-g)>=.7);el.innerHTML=`<b>${L(c)}</b><span class="${g==null?'mut':g>=.5?'up':'dn'}">${g==null?'…':(g>=.5?'▲ ':'▼ ')+pc0(Math.max(g,1-g))}</span><small>${s&&!s.err?(s.hk==='1d'?'1 dia':'1 sem'):''}</small>`}}
+  function status(){const n=ALLC.filter(c=>S[c]).length;const e=$('#astat');if(e)e.textContent=`${n<ALLC.length?'carregando · ':''}${n}/${ALLC.length} mapas · preços ao vivo (Bybit, a cada negócio) · paredes: ${cfg.walls} lido a cada ~${ALLC.length} s · mapas recalculados a cada 2 min`}
   function panel(c){const s=S[c],el=$('#cp-'+c);if(!el)return;
-    if(s.err){el.innerHTML=`<h3>${c}</h3><div class="err sm">não carregou: ${esc(s.err)}</div>`;return}
+    if(s.err){el.innerHTML=`<h3>${L(c)}</h3><div class="err sm">não carregou: ${esc(s.err)}</div>`;return}
     const px=live[c]||s.p,an=s.an,t=s.trg,al=alerts[c],D={...s,price:px,rng:s.rng};
     const zc=(z,lbl,col,key)=>`<div class="zone"><div class="h"><span style="color:${col}">▬ ${lbl}</span><span class="pill">${esc(zoneStatus('all'+c+key,z,px))}</span></div>${z?`<div class="rng">${fp(z.lo)}–${fp(z.hi)}</div><div class="mut sm">${usd(z.usd)} · tocar em ${HZN[s.hk]}: ${pFmt(pTouch(px,(z.lo+z.hi)/2,s.sh,HZH[s.hk]))}</div><div class="rsi">RSI se o preço for a ${fp(lbl==='Apoio'?z.hi:z.lo)}:<br>${rsiLine(D,lbl==='Apoio'?z.hi:z.lo)}</div>`:`<div class="mut sm">sem zona em ±${Math.round(s.rng*100)}%</div>`}</div>`;
-    el.innerHTML=`<div class="ab"><div><span class="big2" style="font-size:20px">${c} <span id="lp-${c}">${fp(px)}</span></span> <span class="mut sm">· mais perto: acima ${an.venda?`<b>${fp(an.venda.lo)}–${fp(an.venda.hi)}</b> (${pct(an.venda.lo/px-1)})`:'—'} · abaixo ${an.apoio?`<b>${fp(an.apoio.lo)}–${fp(an.apoio.hi)}</b> (${pct(an.apoio.hi/px-1)})`:'—'}</span></div>
+    el.innerHTML=`<div class="ab"><div><span class="big2" style="font-size:20px">${L(c)} <span id="lp-${c}">${fp(px)}</span></span> <span class="mut sm">· mais perto: acima ${an.venda?`<b>${fp(an.venda.lo)}–${fp(an.venda.hi)}</b> (${pct(an.venda.lo/px-1)})`:'—'} · abaixo ${an.apoio?`<b>${fp(an.apoio.lo)}–${fp(an.apoio.hi)}</b> (${pct(an.apoio.hi/px-1)})`:'—'}</span></div>
       <div class="seg">${Object.entries(HZN).map(([k,n])=>`<button data-ph="${k}" data-pc="${c}" class="${k===s.hk?'on':''}">${n}</button>`).join('')}</div></div>
     ${(()=>{const q=probs3(px,an.venda,an.apoio,s.sh,HZH[s.hk]);return q?`<div class="p3"><span class="up">▲ <b>${Math.round(q.up*100)}%</b> captura acima primeiro</span> · <span class="dn">▼ <b>${Math.round(q.dn*100)}%</b> abaixo</span> · <span class="mut">nenhuma ${Math.round(q.no*100)}% em ${HZN[s.hk]}</span></div>`:''})()}
-    <div class="mut sm">${s.hk==='1d'?'posições abertas nas últimas 24 h':'posições abertas nos últimos 7 dias'} · alcance ±${Math.round(s.rng*100)}%${rg==='auto'?' (auto)':''}</div>
+    <div class="mut sm">${s.src?'fonte: '+esc(s.src)+' · alavancagem máx. '+s.maxL+'x · ':''}${s.hk==='1d'?'posições abertas nas últimas 24 h':'posições abertas nos últimos 7 dias'} · alcance ±${Math.round(s.rng*100)}%${rg==='auto'?' (auto)':''}</div>
     <div class="mut sm" style="margin-top:6px"><span class="livedot"></span> RSI 14 · ao vivo</div><div class="tiles" id="rt-${c}">${[['SEM',s.kW],['DIA',s.kD],['4 H',s.k4h],['15 MIN',s.k15]].map(([n,k])=>gaugeTile(n,k,px)).join('')}</div>
     <div class="gat ${t.score>=70?'on':''}">${t.score>=70?'● GATILHO ATIVO':t.score>=50?'… AGUARDAR GATILHO':'○ SEM SETUP'} · ${t.dir}${t.missing15&&t.score>=50?' · falta o gatilho de 15 min':''} <b>${t.score}</b>/100 <span class="mut">nota do seu roteiro</span></div>
     ${t.ev?`<div class="alert">↻ <b>15 min: ${esc(t.ev.t)}.</b> ${esc(t.ev.txt)} Sozinho não prevê direção.</div>`:''}
@@ -520,19 +520,20 @@ VIEWS.todas=async(M,ok)=>{const hz0=st.allHz||'1d',rg=st.allRng||'auto',per=st.a
     <div class="strip"><span class="dn">▼ longs ${usd(an.dn.filter(b=>b.hi>=s.p*(1-Math.max(s.rng*2.5,.15))).at(-1)?.cum||0)} (est.)</span><span class="up">shorts ${usd(an.up.filter(b=>b.lo<=s.p*(1+Math.max(s.rng*2.5,.15))).at(-1)?.cum||0)} (est.) ▲</span></div>
     <div class="fig cum"><svg id="ca-${c}"></svg></div>
     <div class="zones">${al?`<div class="wallalert"><div class="ab"><b>⚠ Tiraram ${al.kind==='apoio'?'o apoio':'a venda'}</b><button class="x" data-dx="${c}" aria-label="Fechar">✕</button></div><div class="ab"><b style="font-size:17px">${fp(al.lo)}–${fp(al.hi)}</b><span>${esc(al.time)}</span></div><div>${usd(al.from)} → ${usd(al.to)} (${pct(al.to/al.from-1,0)})</div></div>`:zc(an.apoio,'Apoio','#5b9bff','a')}${zc(an.venda,'Venda','#ef4444','v')}</div>`;
-    for(const b of el.querySelectorAll('[data-ph]'))b.onclick=()=>{per[c]=b.dataset.ph;st.allPer=per;save();el.innerHTML=`<h3>${c}</h3><div class="mut sm">carregando ${HZN[b.dataset.ph]}…</div>`;load(c)};
+    for(const b of el.querySelectorAll('[data-ph]'))b.onclick=()=>{per[c]=b.dataset.ph;st.allPer=per;save();el.innerHTML=`<h3>${L(c)}</h3><div class="mut sm">carregando ${HZN[b.dataset.ph]}…</div>`;load(c)};
     const dx=el.querySelector('[data-dx]');if(dx)dx.onclick=()=>{delete alerts[c];panel(c)};
     const P={bins:s.m.bins,price:s.p,an,sh:s.sh,rng:Math.max(s.rng*2.5,.15),hz:[HZN[s.hk],HZH[s.hk]]},h=$('#ha-'+c),cc=$('#ca-'+c);mount(h,()=>drawLiq(h,false,P));mount(cc,()=>drawLiq(cc,true,P))}
-  const load=async c=>{try{S[c]=await coinAll(c,per[c]||hz0,rg)}catch(e){S[c]={err:e.message}}if(!ok())return;panel(c);drawCap();status()};
+  const load=async c=>{try{S[c]=await cfg.load(A[c],per[c]||hz0,rg)}catch(e){S[c]={err:e.message}}if(!ok())return;panel(c);drawCap();status()};
   /* preços ao vivo de todas as moedas */
-  try{const ws=new WebSocket('wss://stream.bybit.com/v5/public/linear');ws.onopen=()=>ws.send(JSON.stringify({op:'subscribe',args:ALLC.map(c=>'tickers.'+c+'USDT')}));
-    ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return}const px=d.data&&+d.data.lastPrice;if(!px)return;const c=(d.topic||'').replace('tickers.','').replace('USDT','');live[c]=px;const el=$('#lp-'+c);if(el)el.textContent=fp(px)};
+  try{const ws=new WebSocket('wss://stream.bybit.com/v5/public/linear');const bys=ALLC.filter(c=>A[c].by);ws.onopen=()=>{if(bys.length)ws.send(JSON.stringify({op:'subscribe',args:bys.map(c=>'tickers.'+A[c].by)}))};
+    ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return}const px=d.data&&+d.data.lastPrice;if(!px)return;const sy=(d.topic||'').replace('tickers.',''),c=ALLC.find(k=>A[k].by===sy);if(!c)return;live[c]=px;const el=$('#lp-'+c);if(el)el.textContent=fp(px)};
     const ping=setInterval(()=>{try{ws.readyState===1&&ws.send('{"op":"ping"}')}catch(x){}},20e3);
     const tk=setInterval(()=>{drawCap();for(const c of ALLC){const s=S[c],el=$('#rt-'+c);if(s&&!s.err&&el)el.innerHTML=[['SEM',s.kW],['DIA',s.kD],['4 H',s.k4h],['15 MIN',s.k15]].map(([n,k])=>gaugeTile(n,k,live[c]||s.p)).join('')}},2e3);
-    cleanups.push(()=>{clearInterval(ping);clearInterval(tk);try{ws.close()}catch(x){}})}catch(e){}
+    const hlOnly=ALLC.filter(c=>!A[c].by&&A[c].hl);const hp=hlOnly.length?setInterval(async()=>{try{const m=await hl({type:'allMids',dex:'xyz'});for(const c of hlOnly){const v=+m[A[c].hl];if(v){live[c]=v;const el=$('#lp-'+c);if(el)el.textContent=fp(v)}}}catch(x){}},3e3):0;
+    cleanups.push(()=>{clearInterval(ping);clearInterval(tk);clearInterval(hp);try{ws.close()}catch(x){}})}catch(e){}
   /* paredes: livro da Hyperliquid; se a maior parede some sem o preço passar por ela, avisa "Tiraram o apoio/a venda" */
-  let wi=0;const wallTick=async()=>{const c=ALLC[wi++%ALLC.length],s=S[c];if(!s||s.err)return;const px=live[c]||s.p;let hb;try{hb=await hl({type:'l2Book',coin:c,nSigFigs:3})}catch(e){return}
-    const lv=side=>hb.levels[side].map(l=>({px:+l.px,usd:+l.px*+l.sz})).filter(l=>Math.abs(l.px/px-1)<=.02);
+  let wi=0;const wallTick=async()=>{const c=ALLC[wi++%ALLC.length],s=S[c];if(!s||s.err)return;const px=live[c]||s.p;let lvls;try{lvls=await cfg.levels(A[c],px)}catch(e){return}if(!lvls)return;
+    const lv=side=>lvls[side].filter(l=>Math.abs(l.px/px-1)<=.02);
     const now={b:lv(0),a:lv(1)},prev=walls[c];
     if(prev)for(const[side,kind]of[['b','apoio'],['a','venda']]){const w=prev[side];if(!w)continue;const med=prev.med||1;const cur=now[side].find(l=>Math.abs(l.px-w.px)<w.px*1e-6);const cu=cur?cur.usd:0;
       const crossed=side==='b'?px<=w.px:px>=w.px;if(w.usd>=med*3&&cu<w.usd*.1&&!crossed){const stp=niceStep(px*.002);alerts[c]={kind,lo:w.px,hi:w.px+stp,from:w.usd,to:cu,time:new Date().toLocaleTimeString('pt-BR')};if(st.sound)beep(kind==='venda');panel(c)}}
@@ -540,6 +541,47 @@ VIEWS.todas=async(M,ok)=>{const hz0=st.allHz||'1d',rg=st.allRng||'auto',per=st.a
     walls[c]={b:big(now.b),a:big(now.a),med:all[Math.floor(all.length/2)]||1}};
   const wt=setInterval(wallTick,1e3);cleanups.push(()=>clearInterval(wt));
   await Promise.all(ALLC.map(load))};
+
+
+/* livro: Hyperliquid quando existe, senão Bybit agregado em faixas */
+async function levelsFor(a,px){if(a.hl&&(await hlHas(a.hl))){const hb=await hl({type:'l2Book',coin:a.hl,nSigFigs:3});return hb.levels.map(side=>side.map(l=>({px:+l.px,usd:+l.px*+l.sz})))}
+  if(!a.by)return null;const ob=await bookBy(a.by),stp=niceStep(px*.002),ag=rows=>{const m=new Map();for(const[pp,q]of rows){const k=Math.floor(+pp/stp)*stp;m.set(k,(m.get(k)||0)+(+pp)*(+q))}return[...m].map(([k,v])=>({px:k,usd:v}))};return[ag(ob.b),ag(ob.a)]}
+const hlXyz=()=>cached('hlxyz',30e3,()=>hl({type:'metaAndAssetCtxs',dex:'xyz'}));
+const hlMain=()=>cached('hlmain',60e3,()=>hl({type:'meta'}));
+async function hlHas(name){try{if(name.startsWith('xyz:')){const c=await hlXyz();return c[0].universe.some(u=>u.name===name)}const m=await hlMain();return m.universe.some(u=>u.name===name)}catch(e){return false}}
+const CRY=Object.fromEntries(ALLC.map(c=>[c,{id:c,by:c+'USDT',hl:c,label:c}]));
+VIEWS.todas=multiView({list:ALLC,A:CRY,load:(a,hk,rg)=>coinAll(a.id,hk,rg),levels:levelsFor,note:'Mapas estimados com OI e velas da Bybit.',walls:'livro Hyperliquid'});
+
+/* ---------- Ações americanas (contratos perpétuos da Bybit e da Hyperliquid) ---------- */
+const STKL=[['NVDA','NVDAUSDT'],['ANT',null],['MSTR','MSTRUSDT'],['GOOGL','GOOGLUSDT'],['TSLA','TSLAUSDT'],['AAPL','AAPLUSDT'],['INTC','INTCUSDT'],['COIN','COINUSDT'],['CRCL','CRCLUSDT'],['AMZN','AMZNUSDT'],['META','METAUSDT'],['MSFT','MSFTUSDT'],['MU',null],['SP500',null,'S&P 500'],['QQQ','QQQUSDT']];
+const STK=Object.fromEntries(STKL.map(([id,by,lb])=>[id,{id,by,hl:'xyz:'+id,label:lb||id}]));
+const HLIV={'5':'5m','15':'15m','60':'1h','240':'4h','D':'1d','W':'1w'},HLMS={'5':3e5,'15':9e5,'60':36e5,'240':144e5,'D':864e5,'W':6048e5};
+function hlKlines(coin,iv,count){return cached(`hk${coin}${iv}${count}`,60e3,async()=>{const end=Date.now();const r=await hl({type:'candleSnapshot',req:{coin,interval:HLIV[iv],startTime:end-HLMS[iv]*count,endTime:end}});
+  return r.map(c=>({t:+c.t,o:+c.o,h:+c.h,l:+c.l,c:+c.c,v:+c.v,q:+c.v*(+c.h+ +c.l+ +c.c)/3}))})}
+const instr=()=>cached('instr',36e5,async()=>{const r=await by('instruments-info?category=linear&limit=1000');const m={};for(const i of r.list)m[i.symbol]=+i.leverageFilter.maxLeverage;return m});
+/* alavancagens possíveis até o máximo que a corretora permite */
+function tiersFor(maxL){const b=[{L:2,w:.15,g:0},{L:3,w:.15,g:0},{L:5,w:.25,g:0},{L:10,w:.2,g:0},{L:25,w:.15,g:1},{L:50,w:.1,g:1},{L:100,w:.1,g:2}].filter(t=>t.L<=Math.max(maxL,2));const sm=b.reduce((x,t)=>x+t.w,0);return b.map(t=>({...t,w:t.w/sm}))}
+/* sem histórico de OI: posições abertas proporcionais ao volume, fechando aos poucos, escaladas ao OI de agora */
+function synthOI(kl,oiNow,tau){let O=0;const out=kl.map(k=>{O=O*Math.exp(-1/tau)+k.v;return{t:k.t,oi:O}});const f=oiNow/(O||1);return out.map(x=>({t:x.t,oi:x.oi*f}))}
+async function stockAll(a,hk,rg){const ctx=await hlXyz().catch(()=>null);let hc=null;if(ctx){const i=ctx[0].universe.findIndex(u=>u.name===a.hl);if(i>=0)hc={...ctx[1][i],maxL:ctx[0].universe[i].maxLeverage}}
+  let tk,k15,k4h,kD,kW,kl,oi,maxL,src;
+  if(a.by){[tk,k15,k4h,kD,kW]=await Promise.all([ticker(a.by),klines(a.by,'15',200),klines(a.by,'240',200),klines(a.by,'D',200),klines(a.by,'W',120)]);[kl,oi]=await hzSeries(a.by,hk);maxL=(await instr().catch(()=>({})))[a.by]||10;src='Bybit, OI histórico'}
+  else{if(!hc)throw new Error('sem esse ativo na Hyperliquid');[k15,k4h,kD,kW]=await Promise.all([hlKlines(a.hl,'15',200),hlKlines(a.hl,'240',200),hlKlines(a.hl,'D',200),hlKlines(a.hl,'W',120)]);
+    kl=hk==='1d'?await hlKlines(a.hl,'5',288):await hlKlines(a.hl,'15',672);const px=+hc.markPx;oi=synthOI(kl,+hc.openInterest,kl.length/3);
+    tk={lastPrice:hc.markPx,fundingRate:String(+hc.funding*8),price24hPcnt:String(px/+hc.prevDayPx-1),prevPrice24h:hc.prevDayPx,openInterestValue:String(+hc.openInterest*px)};maxL=hc.maxL;src='Hyperliquid, OI estimado pelo volume'}
+  const p=+tk.lastPrice,sh=sigmaH(k15,15),m=liqModel(kl,oi,p,tiersFor(maxL));let rng=rg,an;
+  if(rg==='auto'){for(const r of RNG){an=analyze(m,p,sh,r);rng=r;if(an.apoio&&an.venda)break}}else an=analyze(m,p,sh,rg);
+  const oiH=oi.filter((_,i,x)=>(x.length-1-i)%12===0);
+  return{coin:a.id,sym:a.by,tk,p,k15,k4h,kD,kW,m,an,rng,sh,hk,src,maxL,hlOI:hc?+hc.openInterest*+hc.markPx:null,trg:trigger(k15,an,+tk.fundingRate,oiH.length>5?oiH:oi,null)}}
+VIEWS.dtacoes=multiView({list:STKL.map(x=>x[0]),A:STK,load:stockAll,levels:levelsFor,walls:'livro Hyperliquid/Bybit',
+  note:'Ações americanas pelos contratos perpétuos da Bybit e da Hyperliquid (não é o mercado à vista da bolsa). Esses contratos negociam 24 h, mas a bolsa de Nova York abre das 11h30 às 18h de Brasília: na abertura o preço pode pular por cima das zonas. ANT, MU e S&P 500 só existem na Hyperliquid, que não publica histórico de OI: o mapa delas é estimado pelo volume.'});
+VIEWS.sqacoes=async(M,ok)=>{const ids=STKL.map(x=>x[0]),out={};M.innerHTML='<div class="status">Calculando o mapa de cada ação (1 semana)…</div>';
+  const draw=()=>{if(!ok())return;M.innerHTML=`<div class="card"><h3>Squeeze ações · contratos perpétuos</h3><p class="mut sm">Liquidez estimada a ±10% do preço com as posições da última semana. "Shorts acima" é o combustível para subir; "longs abaixo", para cair.</p><div class="scroll"><table><tr><th>Ação</th><th>Preço</th><th>24 h</th><th>Funding (8 h)</th><th>OI</th><th>Shorts acima</th><th>Longs abaixo</th><th>Proporção</th><th style="text-align:left">Leitura</th><th>Fonte</th></tr>
+    ${ids.map(c=>{const o=out[c];if(!o)return`<tr><td>${esc(STK[c].label)}</td><td colspan="9" class="l mut">carregando…</td></tr>`;if(o.err)return`<tr><td>${esc(STK[c].label)}</td><td colspan="9" class="l err">${esc(o.err)}</td></tr>`;
+      const r=o.an.r10.s/Math.max(1,o.an.r10.l),ch=+o.tk.price24hPcnt,f=+o.tk.fundingRate;
+      return`<tr><td><b>${esc(STK[c].label)}</b></td><td>${fp(o.p)}</td><td class="${ch>=0?'up':'dn'}">${pct(ch,2)}</td><td class="${f<0?'dn':''}">${nf(f*100,4)}%</td><td>${usd(+o.tk.openInterestValue)}${o.hlOI&&o.sym?`<br><span class="mut sm">HL ${usd(o.hlOI)}</span>`:''}</td><td class="up">${usd(o.an.r10.s)}</td><td class="dn">${usd(o.an.r10.l)}</td><td>${r>99?'só shorts ▲':r<1/99?'só longs ▼':r>=1?nf(r,1)+' : 1 ▲':'1 : '+nf(1/r,1)+' ▼'}</td><td class="l ${r>=3?'up':r<=1/3?'dn':'mut'}">${r>=3?'combustível para short squeeze':r<=1/3?'combustível para long squeeze':'equilibrado'}${f<0&&r>=2?' · shorts pagando funding':''}</td><td class="mut sm">${esc(o.src)}</td></tr>`}).join('')}</table></div>
+    <p class="mut sm">Valores estimados, só desses contratos. A ação de verdade negocia muito mais na bolsa. Não é recomendação de investimento.</p></div>`};
+  draw();await Promise.all(ids.map(async c=>{try{out[c]=await stockAll(STK[c],'1w','auto')}catch(e){out[c]={err:e.message}}draw()}))};
 
 VIEWS.squeeze=async(M,ok)=>{const D=await liqData(st.coin);if(!ok())return;const a=D.aL,p=D.price;
   const lv=[.02,.05,.1,.2,.3,.45];const sumTo=(arr,w)=>arr.filter(b=>Math.abs(b.lo/p-1)<=w).reduce((s,b)=>s+(b.lo>=p?b.s:b.l),0);

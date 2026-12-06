@@ -37,6 +37,12 @@ Binance não respondeu da sua rede, por isso a base é Bybit.
 - SOPR › Leitura: matriz de SOPR estimado por moeda (4h, diário, semanal, mensal) com faixas leve/alto/extremo e custo médio estimado.
 - Liquidez › Daytrade Todas Cryptos: faixa fixa "captura primeiro" das 10 moedas, um mapa por moeda (1 dia ou 1 semana), alcance auto, RSI ao vivo com régua, preços em tempo real e alerta "Tiraram o apoio / a venda" quando uma parede grande some do livro da Hyperliquid sem o preço passar por ela.
 
+## v1.3 — ações americanas
+- Liquidez › Daytrade ações e Squeeze ações: NVDA, ANT, MSTR, GOOGL, TSLA, AAPL, INTC, COIN, CRCL, AMZN, META, MSFT, MU, S&P 500 e QQQ.
+- Fonte: contratos perpétuos de ações da Bybit (com histórico de OI) e da Hyperliquid (dex xyz). ANT, MU e S&P 500 só existem na Hyperliquid, que não publica histórico de OI: o mapa delas é estimado pelo volume e escalado ao OI atual.
+- A alavancagem do modelo respeita o máximo de cada contrato (ex.: ANT 10x).
+- Não é o mercado à vista: a bolsa de NY abre das 11h30 às 18h de Brasília e o preço pode pular zonas na abertura.
+
 ## Fases
 - **v1 (este arquivo)**: Radar, Liquidez (Squeeze, Daytrade, Todas Cryptos, RSI Mestre, Suportes e resistências, Ordens), SOPR (Leitura, Funding e OI), Trend.
 - **v2**: Squeeze/Daytrade de ações (brapi para B3, Finnhub para EUA), Stops (níveis de stop prováveis), alertas no navegador quando a nota passar de 70.
